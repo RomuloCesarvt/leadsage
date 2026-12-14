@@ -204,5 +204,32 @@ Fonte.estado = _estado  # type: ignore[attr-defined]
 CONJUNTO = Conjunto(urls_dos_bancos())
 
 
+async def nos_outros_bancos(consulta, limite_s: float = TEMPO_DE_CONEXAO_S + 4) -> List[Any]:
+    """Roda `consulta(conexao)` em cada banco disponivel que NAO e o ativo, e devolve os resultados que vieram (sem os vazios).
+
+    Os bancos nao se copiam sozinhos: o que foi gravado enquanto um estava fora so existe no outro. Sem isto, depois de uma troca
+    (cota estourada no principal, ou o principal voltando) a chave do Conector e o canal do usuario "sumiam" e o servidor respondia
+    "chave invalida". Um banco que falhar aqui sai de cena como em qualquer outra chamada (handle_error), e nao derruba a leitura.
+    """
+    ativo = CONJUNTO.escolher()
+    achados: List[Any] = []
+    for f in CONJUNTO.fontes:
+        if f is ativo or not f.disponivel:
+            continue
+        try:
+            async def _rodar(fonte=f):
+                async with fonte.engine.connect() as conexao:
+                    return await consulta(conexao)
+            r = await asyncio.wait_for(_rodar(), timeout=limite_s)
+        except Exception as exc:
+            if isinstance(exc, asyncio.TimeoutError):
+                f.marcar_fora("tempo esgotado na leitura de reserva")
+            print(f"Leitura no banco {f.numero} (reserva) falhou: {type(exc).__name__}: {str(exc)[:120]}")
+            continue
+        if r:
+            achados.append(r)
+    return achados
+
+
 def criar_fabrica_de_sessoes():
     return sessionmaker(class_=AsyncSession, sync_session_class=_SyncSession, expire_on_commit=False)

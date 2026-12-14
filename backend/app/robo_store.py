@@ -127,7 +127,44 @@ def id_da_conversa(canal: str, contato: str) -> str:
 async def _sql_get(chave: str) -> Optional[Dict[str, Any]]:
     async with AsyncSessionLocal() as s:
         row = (await s.execute(select(DBRobo).where(DBRobo.chave == chave))).scalar_one_or_none()
-        return dict(row.data or {}) if row else None
+        if row:
+            return dict(row.data or {})
+    return await _buscar_em_outro_banco(chave)
+
+
+# O que, se faltar no banco ativo, vale procurar nos outros: quem é o dono de uma chave/número/página e a configuração do canal.
+# Sem isto, depois de uma troca de banco (cota estourada) o Conector recebia "chave inválida". O resto (conversas, marcadores)
+# falta o tempo todo por ser novo: procurar nos outros bancos a cada falta só gastaria conexão.
+_PROCURAR_EM_OUTRO_BANCO = ("ativo:", "canal:", "exclusao:")
+_NAO_ACHOU: Dict[str, float] = {}
+NAO_ACHOU_TTL_S = 120.0
+
+
+async def _buscar_em_outro_banco(chave: str) -> Optional[Dict[str, Any]]:
+    """Achou num banco que não é o ativo: devolve e copia para o ativo (da próxima vez já está lá)."""
+    if len(bancos.CONJUNTO.fontes) < 2 or not chave.startswith(_PROCURAR_EM_OUTRO_BANCO):
+        return None
+    if time.monotonic() - _NAO_ACHOU.get(chave, -NAO_ACHOU_TTL_S) < NAO_ACHOU_TTL_S:
+        return None
+    tabela = DBRobo.__table__
+
+    async def consulta(conexao):
+        return (await conexao.execute(
+            select(tabela.c.uid, tabela.c.tipo, tabela.c.data).where(tabela.c.chave == chave)
+        )).first()
+
+    achados = await bancos.nos_outros_bancos(consulta)
+    if not achados:
+        _NAO_ACHOU[chave] = time.monotonic()
+        return None
+    uid, tipo, dados = achados[0]
+    dados = dict(dados or {})
+    try:
+        await _sql_put(chave, uid or "", tipo or "", dados)
+        print(f"Banco: '{chave.split(':')[0]}' recuperado de outro banco e copiado para o ativo")
+    except Exception as exc:  # a leitura vale mesmo sem a cópia
+        print(f"Banco: não consegui copiar '{chave.split(':')[0]}' para o ativo: {type(exc).__name__}: {str(exc)[:100]}")
+    return dados
 
 
 async def _sql_put(chave: str, uid: str, tipo: str, data: Dict[str, Any]) -> None:
@@ -156,7 +193,23 @@ async def _sql_listar(uid: str, tipo: str) -> List[Dict[str, Any]]:
         rows = (
             await s.execute(select(DBRobo).where(DBRobo.uid == uid, DBRobo.tipo == tipo))
         ).scalars().all()
-        return [dict(r.data or {}) for r in rows]
+        if rows or tipo != "canal" or len(bancos.CONJUNTO.fontes) < 2:
+            return [dict(r.data or {}) for r in rows]
+    # o canal do usuário (chave do Conector, configuração do robô) pode ter ficado só no outro banco: ver _buscar_em_outro_banco
+    tabela = DBRobo.__table__
+
+    async def consulta(conexao):
+        return (await conexao.execute(
+            select(tabela.c.chave, tabela.c.data).where(tabela.c.uid == uid, tabela.c.tipo == tipo)
+        )).all()
+
+    achados = [linha for lote in await bancos.nos_outros_bancos(consulta) for linha in lote]
+    for chave, dados in achados:
+        try:
+            await _sql_put(chave, uid, tipo, dict(dados or {}))
+        except Exception as exc:
+            print(f"Banco: não consegui copiar um canal para o ativo: {type(exc).__name__}: {str(exc)[:100]}")
+    return [dict(d or {}) for _, d in achados]
 
 
 async def _sql_listar_abertos(uid: str, tipo: str, status: Any, canal: Optional[str] = None) -> List[Dict[str, Any]]:
