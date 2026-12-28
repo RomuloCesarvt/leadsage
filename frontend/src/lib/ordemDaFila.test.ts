@@ -1,4 +1,4 @@
-import { jaDisparado, ordenarCandidatos } from './ordemDaFila';
+import { chaveDoFone, jaDisparado, ordenarCandidatos } from './ordemDaFila';
 
 let falhas = 0;
 const ok = (nome: string, cond: boolean) => { console.log(`  ${cond ? 'PASS' : 'FALHA'}  ${nome}`); if (!cond) falhas++; };
@@ -23,6 +23,13 @@ ok('respondeu sai da lista', jaDisparado({ outreach_status: 'Respondido' }));
 ok('com data de contato sai da lista', jaDisparado({ outreach_status: 'Pendente', last_contacted_at: '2026-10-19T10:00:00Z' }));
 ok('pendente continua na lista', !jaDisparado({ outreach_status: 'Pendente' }));
 ok('mensagem gerada (nao enviada) continua', !jaDisparado({ outreach_status: 'Mensagem Gerada' }));
+
+console.log('\n--- o mesmo numero escrito de jeitos diferentes ---');
+ok('fixo com e sem 55', chaveDoFone('(14) 3222-1100') === chaveDoFone('551432221100'));
+ok('celular sem o 9, com 55', chaveDoFone('(81) 99800-3784') === chaveDoFone('558198003784'));
+ok('DDD 55 (Santa Maria) nao vira codigo do pais', chaveDoFone('(55) 99811-2233') === '5598112233');
+ok('DDD diferente nao se mistura', chaveDoFone('14998003784') !== chaveDoFone('11998003784'));
+ok('numero curto nao vira chave', chaveDoFone('123') === '');
 
 if (falhas) { console.log(`\n=========== ${falhas} FALHARAM ===========`); process.exit(1); }
 console.log('\n=========== TUDO PASSOU ===========');

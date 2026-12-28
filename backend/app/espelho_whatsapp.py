@@ -184,9 +184,12 @@ async def salvar_mensagens(uid: str, chat_id: str, mensagens: List[Dict[str, Any
 
 # ---------------------------------------------------------------- o que o celular le
 
-async def ler_chats(uid: str) -> Tuple[List[Dict[str, Any]], Optional[int]]:
+async def ler_chats(uid: str, qualquer_idade: bool = False) -> Tuple[List[Dict[str, Any]], Optional[int]]:
+    """`qualquer_idade`: para saber com quem JA se falou, a lista de um mes atras vale tanto quanto a de hoje."""
     d = await _ler(uid, "chats")
     idade = _idade_s(d.get("em"))
+    if qualquer_idade:
+        return d.get("chats") or [], idade
     if idade is None or idade > TTL_ESPELHO_MAXIMO_S:
         return [], idade
     return d.get("chats") or [], idade

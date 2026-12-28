@@ -543,6 +543,12 @@ async def dispatch_outreach(
         lead.last_contacted_at = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         lead.last_message = req.body
         await db.commit()
+    if response.delivered:
+        # saiu de verdade: o card anda e o lead deixa de aparecer para nova abordagem (em qualquer aparelho)
+        try:
+            await pipeline_store.mover(uid, req.lead_id, "Contato Enviado", motivo="mensagem enviada por você", por="voce", sozinho=True)
+        except Exception as exc:
+            print(f"Disparo: não moveu o card: {type(exc).__name__}: {exc}")
 
     if response.credits_consumed:
         remaining = await check_and_deduct_credits(uid, response.credits_consumed, email)
@@ -1740,7 +1746,9 @@ async def fila_listar(user: dict = Depends(usuario_do_espaco)):
     # quem já foi abordado por fora da fila (celular, Conversas) sai da fila e do "Novo Lead"; a tela usa a lista para não oferecer de novo
     rec = await fila_envio.reconciliar(uid)
     itens = await fila_envio.listar(uid)
-    return {"itens": itens[:200], "resumo": fila_envio.resumo(itens), "ja_contatados": rec.get("ja_contatados", [])}
+    enviados = fila_envio.ja_enviados(itens)
+    return {"itens": itens[:200], "resumo": fila_envio.resumo(itens),
+            "ja_contatados": sorted(set(rec.get("ja_contatados", [])) | set(enviados["telefones"])), "leads_abordados": enviados["leads"]}
 
 
 @app.post("/api/robo/fila/enviar-aguardando")

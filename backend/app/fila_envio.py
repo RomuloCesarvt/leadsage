@@ -231,12 +231,14 @@ Cobrar = Callable[[], Awaitable[None]]
 
 
 def _chave_do_telefone(bruto: Any) -> str:
-    """DDD + 8 ultimos digitos: o mesmo numero escrito com ou sem 55 e com ou sem o 9 na frente cai na mesma chave."""
-    d = re.sub(r"\D", "", str(bruto or ""))
-    if len(d) < 10:
-        return ""
-    ddd = d[-11:-9] if len(d) >= 11 else d[-10:-8]
-    return ddd + d[-8:]
+    return pipeline_store.chave_do_telefone(bruto)
+
+
+def ja_enviados(itens: List[Dict[str, Any]]) -> Dict[str, List[str]]:
+    """Quem ja recebeu pela fila: ids dos leads e chaves dos telefones, do historico INTEIRO (a tela so recebe os itens mais novos)."""
+    feitos = [i for i in itens if i.get("status") in ("enviado", "enviando")]
+    return {"leads": sorted({str(i["lead_id"]) for i in feitos if i.get("lead_id")}),
+            "telefones": sorted({k for k in (_chave_do_telefone((i.get("contato") or {}).get("phone")) for i in feitos) if k})}
 
 
 def _telefone_com_pais(bruto: Any) -> str:
@@ -317,11 +319,13 @@ async def contatos_ja_abordados(uid: str) -> Dict[str, str]:
     except Exception as exc:
         print(f"Fila: nao leu as conversas: {type(exc).__name__}: {exc}")
     try:
-        chats, _ = await espelho_whatsapp.ler_chats(uid)
+        chats, _ = await espelho_whatsapp.ler_chats(uid, qualquer_idade=True)
         for ch in chats:
             cid = str(ch.get("id") or "")
             if cid.endswith("@c.us") and not ch.get("grupo"):
                 anotar(cid.split("@")[0], "whatsapp")
+            elif cid.endswith("@lid"):
+                anotar(ch.get("telefone"), "whatsapp")        # contato novo: o id e interno do WhatsApp; o numero vem a parte
     except Exception as exc:
         print(f"Fila: nao leu o espelho do WhatsApp: {type(exc).__name__}: {exc}")
     return achados
@@ -386,7 +390,7 @@ async def reconciliar(uid: str, forcar: bool = False) -> Dict[str, Any]:
 
     Sem isto, uma mensagem enviada por fora ficava registrada só em Conversas, e a mesma pessoa recebia outra abordagem."""
     agora_t = time.monotonic()
-    if not forcar and agora_t - _ULTIMA_RECONCILIACAO.get(uid, 0.0) < RECONCILIAR_A_CADA_S:
+    if not forcar and agora_t - _ULTIMA_RECONCILIACAO.get(uid, float("-inf")) < RECONCILIAR_A_CADA_S:
         return {"pulados": 0, "movidos": 0, "ja_contatados": sorted((_CHAVES.get(uid) or {}).keys()), "pulou": True}
     _ULTIMA_RECONCILIACAO[uid] = agora_t
     ja = await contatos_ja_abordados(uid)

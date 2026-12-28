@@ -51,11 +51,23 @@ def so_digitos(telefone: str) -> str:
     return re.sub(r"\D", "", telefone or "")
 
 
+def chave_do_telefone(bruto: Any) -> str:
+    """DDD + 8 ultimos digitos: o mesmo numero com ou sem 55, com ou sem o 9 na frente, cai na mesma chave.
+
+    O pais sai ANTES de achar o DDD: "55 14 3222-1100" tem 12 digitos (fixo, ou celular que o WhatsApp guarda sem o 9), e contar de tras
+    para a frente pegava "51" como DDD. A tela usa a mesma conta (frontend/src/lib/ordemDaFila.ts)."""
+    d = re.sub(r"\D", "", str(bruto or "")).lstrip("0")
+    if d.startswith("55") and len(d) in (12, 13):
+        d = d[2:]
+    if len(d) < 10:
+        return ""
+    return (d[:2] if len(d) <= 11 else d[-11:-9]) + d[-8:]
+
+
 def mesmo_telefone(a: str, b: str) -> bool:
-    """Compara pelos ultimos 11 digitos: com ou sem 55 e sem o 9 da frente
-    ainda e o mesmo numero, e o webhook da Meta vem sempre com o codigo."""
-    da, db_ = so_digitos(a), so_digitos(b)
-    return len(da) >= 10 and len(db_) >= 10 and da[-11:] == db_[-11:]
+    """Com ou sem 55 e com ou sem o 9 da frente ainda e o mesmo numero (o webhook da Meta vem sempre com o codigo)."""
+    ka, kb = chave_do_telefone(a), chave_do_telefone(b)
+    return bool(ka) and ka == kb
 
 
 def pode_mover_sozinho(atual: str, destino: str) -> bool:

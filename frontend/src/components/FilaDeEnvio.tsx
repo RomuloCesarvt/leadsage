@@ -18,7 +18,7 @@ import { ehEmpresa } from '../lib/modoDaConta';
 import type { PromocaoRobo } from '../types';
 import { WhatsAppIcon, InstagramIcon, LinkedInIcon } from './BrandIcons';
 import { ehSalvo } from '../lib/leadsSalvos';
-import { jaDisparado, ordenarCandidatos } from '../lib/ordemDaFila';
+import { chaveDoFone, jaDisparado, ordenarCandidatos } from '../lib/ordemDaFila';
 import { sondar } from '../lib/sondagem';
 import { ReguaDeSeguimentos } from './ReguaDeSeguimentos';
 import { guardarSelecao, iniciarTrabalho, lerSelecao } from '../lib/trabalhoEmAndamento';
@@ -44,13 +44,6 @@ const IconeCanal: React.FC<{ canal: CanalFila; className?: string }> = ({ canal,
 };
 
 /** O canal que a fila vai escolher para o lead: o mesmo critério do servidor. */
-/** O telefone sem pais nem formatação (DDD + 8 últimos dígitos): o mesmo número escrito de jeitos diferentes cai na mesma chave. */
-const chaveDoFone = (f?: string | null): string => {
-  const d = (f || '').replace(/\D/g, '');
-  if (d.length < 10) return '';
-  return (d.length >= 11 ? d.slice(-11, -9) : d.slice(-10, -8)) + d.slice(-8);
-};
-
 const canalDe = (l: LeadItem): CanalFila | null => {
   if (EMAIL_OK.test((l.email || '').trim())) return 'email';
   if ((l.phone || '').replace(/\D/g, '').length >= 10) return 'whatsapp';
@@ -79,11 +72,15 @@ const ESTADO: Record<string, { rotulo: string; cor: string }> = {
 type Aba = 'revisar' | 'fila' | 'problema';
 
 export const FilaDeEnvio: React.FC = () => {
-  const { leads, atualizarPipeline, leadsParaContato, setLeadsParaContato, user } = useApp() as any;
+  const { leads, atualizarPipeline, updateLeadStage, leadsParaContato, setLeadsParaContato, user } = useApp() as any;
   const [itens, setItens] = useState<ItemFila[]>([]);
   const [resumo, setResumo] = useState<ResumoFila | null>(null);
   // quem o servidor viu em Conversas ou no WhatsApp (chave do telefone): nunca volta para a lista de quem vai receber
   const [jaContatados, setJaContatados] = useState<Set<string>>(new Set());
+  // leads que já receberam pela fila, do histórico inteiro (os itens acima são só os mais novos)
+  const [abordados, setAbordados] = useState<Set<string>>(new Set());
+  // só mostra a lista depois de saber quem já recebeu: antes disso todo mundo parecia novo
+  const [sabeQuemRecebeu, setSabeQuemRecebeu] = useState(false);
   const [erro, setErro] = useState('');
   const [carregando, setCarregando] = useState(true);
   // a seleção sobrevive a uma atualização do app: quem já recebeu mensagem é tirado dela assim que a fila carrega (abaixo)
@@ -124,12 +121,14 @@ export const FilaDeEnvio: React.FC = () => {
       setItens(lista);
       setResumo(r?.resumo ?? null);
       setJaContatados(new Set(Array.isArray((r as any)?.ja_contatados) ? (r as any).ja_contatados : []));
+      setAbordados(new Set(Array.isArray(r?.leads_abordados) ? r.leads_abordados : []));
       // rascunhos novos já chegam marcados; o que a pessoa desmarcou continua desmarcado
       const novos = lista.filter(i => i.status === 'rascunho' && !vistos.current.has(i.id));
       if (novos.length) {
         novos.forEach(i => vistos.current.add(i.id));
         setSel(prev => { const n = new Set(prev); novos.forEach(i => n.add(i.id)); return n; });
       }
+      setSabeQuemRecebeu(true);
       setErro('');
     } catch (e: any) {
       setErro(e?.message || 'Não foi possível carregar a fila.');
@@ -189,23 +188,23 @@ export const FilaDeEnvio: React.FC = () => {
   const candidatos = useMemo(() => {
     const jaFalamos = new Set(itens.filter(i => ['enviado', 'enviando'].includes(i.status)).map(i => chaveDoFone(i.contato?.phone)).filter(Boolean));
     const lista = (leads as LeadItem[]).filter(l => ehSalvo(l) && SEM_CONTATO_AINDA.has(l.pipeline_stage || '') && canalDe(l)
-      && !jaDisparado(l)
+      && !jaDisparado(l) && !abordados.has(l.id)
       && !itens.some(i => i.lead_id === l.id && EM_ANDAMENTO.concat('enviado').includes(i.status) && i.status !== 'falhou')
       && !(chaveDoFone(l.phone) && jaFalamos.has(chaveDoFone(l.phone)))
       && !(chaveDoFone(l.phone) && jaContatados.has(chaveDoFone(l.phone))));
     // Os que acabaram de entrar em Meus Leads vêm primeiro; quem já foi trabalhado antes (fila descartada) vai para o fim.
     return ordenarCandidatos(lista, new Set(itens.map(i => i.lead_id)));
-  }, [leads, itens, jaContatados]);
+  }, [leads, itens, jaContatados, abordados]);
 
   // guarda a seleção e tira dela quem já recebeu a abordagem (o robô conduz o resto: nada sai duas vezes)
   useEffect(() => {
-    if (carregando || !(leads as unknown[]).length) return;   // sem os leads carregados ainda, não dá para saber quem saiu
+    if (carregando || !sabeQuemRecebeu || !(leads as unknown[]).length) return;   // sem os leads carregados ainda, não dá para saber quem saiu
     const validos = new Set(candidatos.map(l => l.id));
     setMarcados(prev => {
       const ficam = [...prev].filter(id => validos.has(id));
       return ficam.length === prev.size ? prev : new Set(ficam);
     });
-  }, [carregando, candidatos, leads]);
+  }, [carregando, sabeQuemRecebeu, candidatos, leads]);
   useEffect(() => { if (!carregando) guardarSelecao(user?.uid || '', [...marcados]); }, [marcados, carregando, user?.uid]);
   // enquanto gera, o app não pede para recarregar e o navegador pergunta antes de fechar a aba
   useEffect(() => { if (!preparando) return; return iniciarTrabalho(); }, [preparando]);
@@ -623,7 +622,11 @@ export const FilaDeEnvio: React.FC = () => {
 
         {escolherAberto && (
           <div className="px-4 pb-4">
-            {candidatos.length === 0 ? (
+            {!sabeQuemRecebeu ? (
+              <p role="status" className="text-sm text-slate-600 bg-slate-50 border border-slate-100 rounded-xl p-4">
+                {erro ? 'Não foi possível conferir quem já recebeu mensagem. A lista aparece assim que a conferência funcionar; use o botão Atualizar abaixo.' : 'Conferindo quem já recebeu mensagem…'}
+              </p>
+            ) : candidatos.length === 0 ? (
               <p className="text-sm text-slate-600 bg-slate-50 border border-slate-100 rounded-xl p-4">
                 Nenhum lead novo com e-mail, telefone, Instagram ou LinkedIn. Faça uma busca e salve leads em Meus Leads.
               </p>
@@ -640,12 +643,16 @@ export const FilaDeEnvio: React.FC = () => {
                   {candidatos.map(l => {
                     const canal = canalDe(l)!;
                     return (
-                      <li key={l.id}>
-                        <label className="flex items-center gap-3 px-3 py-3 md:py-2.5 cursor-pointer hover:bg-slate-50">
+                      <li key={l.id} className="flex items-center hover:bg-slate-50">
+                        <label className="flex-1 min-w-0 flex items-center gap-3 px-3 py-3 md:py-2.5 cursor-pointer">
                           <input type="checkbox" checked={marcados.has(l.id)} onChange={() => alternarLead(l.id)} className="w-5 h-5 md:w-4 md:h-4 accent-blue-600" />
                           <span className="flex-1 min-w-0 text-sm font-medium text-slate-800 truncate">{l.company || l.name}</span>
                           <span className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 shrink-0"><IconeCanal canal={canal} className="w-3.5 h-3.5" /> {NOME_CANAL[canal]}</span>
                         </label>
+                        <button onClick={() => updateLeadStage(l.id, 'Contato Enviado')} disabled={preparando}
+                          title="Você já falou com este lead por fora: ele sai desta lista e vai para Contato Enviado"
+                          aria-label={`Já enviei mensagem para ${l.company || l.name}`}
+                          className="shrink-0 min-h-11 md:min-h-9 px-3 text-xs font-semibold text-slate-600 hover:text-blue-700 disabled:opacity-50">Já enviei</button>
                       </li>
                     );
                   })}

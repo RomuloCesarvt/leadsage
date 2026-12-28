@@ -502,7 +502,7 @@ export const api = {
 
   // ------------------------------------------------- fila de envio
 
-  async filaListar(): Promise<{ itens: ItemFila[]; resumo: ResumoFila; ja_contatados?: string[] }> {
+  async filaListar(): Promise<{ itens: ItemFila[]; resumo: ResumoFila; ja_contatados?: string[]; leads_abordados?: string[] }> {
     return await fetchWithToken('/robo/fila');
   },
 

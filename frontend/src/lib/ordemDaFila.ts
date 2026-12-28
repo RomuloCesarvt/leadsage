@@ -6,6 +6,17 @@ import type { LeadItem } from '../types';
 
 const DISPARADOS = ['Enviado', 'Entregue', 'Lido', 'Respondido'];
 
+/**
+ * O telefone sem país nem formatação (DDD + 8 últimos dígitos): o mesmo número escrito de jeitos diferentes cai na mesma chave.
+ * O 55 sai antes de achar o DDD: "55 14 3222-1100" tem 12 dígitos. A mesma conta está em backend/app/pipeline_store.py (chave_do_telefone).
+ */
+export const chaveDoFone = (f?: string | null): string => {
+  let d = (f || '').replace(/\D/g, '').replace(/^0+/, '');
+  if (d.startsWith('55') && (d.length === 12 || d.length === 13)) d = d.slice(2);
+  if (d.length < 10) return '';
+  return (d.length <= 11 ? d.slice(0, 2) : d.slice(-11, -9)) + d.slice(-8);
+};
+
 /** O disparo deste lead já foi feito (pela marca do próprio lead). */
 export const jaDisparado = (l: Pick<LeadItem, 'last_contacted_at' | 'outreach_status'>): boolean =>
   Boolean(l.last_contacted_at) || DISPARADOS.includes(l.outreach_status || '');
