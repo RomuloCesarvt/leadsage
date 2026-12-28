@@ -768,7 +768,7 @@ def normalizar(dados: Dict[str, Any], anterior: Optional[Dict[str, Any]] = None)
             "reuniao": _texto(dados.get("reuniao"), 80) or anterior.get("reuniao", ""),
             "entendi": _texto(dados.get("entendi"), 200),
             # marcas do codigo (nao do modelo): o que ja foi entregue nesta conversa nao se repete
-            **{k: anterior[k] for k in ("promo_enviada", "fechamento_enviado", "fechamento_pendencias", "previa_enviada", "orcamento_enviado", "momento_valor", "momento_da_abordagem") if anterior.get(k)},
+            **{k: anterior[k] for k in ("promo_enviada", "fechamento_enviado", "fechamento_pendencias", "previa_enviada", "orcamento_enviado", "momento_valor", "momento_da_abordagem", "explicou_proposta") if anterior.get(k)},
         },
         "automatica": bool(dados.get("automatica")) or dados.get("tipo") == "automatica",
         "enviar_previa": bool(dados.get("enviar_previa")),

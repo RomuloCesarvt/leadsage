@@ -543,6 +543,14 @@ def _decisao_de_reserva(conversa: Dict[str, Any], perfil, cfg: Optional[Dict[str
     resposta = _resposta_do_cadastro(str(ultima.get("texto") or ""), cfg or {})
     if resposta:
         return Decisao(resposta=resposta, mensagens=[resposta], usou_ia=False)
+    # "Como posso ajudar?" com a IA fora do ar: a explicação da proposta sai do código, em vez de a pessoa esperar a IA voltar
+    from app import ai_robo
+    falas, sdr = conversa.get("mensagens") or [], conversa.get("sdr") or {}
+    if (not sdr.get("explicou_proposta") and any(m.get("de") in ("robo", "voce") for m in falas) and not ai_robo._ja_mandou_o_link(falas, None)
+            and ai_robo.convidou_a_falar(falas)):
+        explicacao = ai_robo.explicacao_da_proposta(falas, cfg or {}, {"company": conversa.get("empresa") or ""})
+        if explicacao:
+            return Decisao(resposta="\n\n".join(explicacao), mensagens=explicacao, usou_ia=False, sdr={**sdr, "explicou_proposta": True})
     texto = _normal_texto(ultima.get("texto") or "")
     if not texto or len(texto) > 40 or not _CUMPRIMENTO.match(texto):
         return None
@@ -820,6 +828,8 @@ async def _processar(
             decisao.passar_para_humano = True
             decisao.motivo = f"o lead aceitou a prévia, mas não consegui criar o site agora ({falha}): crie e envie o link"
 
+    # "https://…/s/loja-7cfe8810." com o ponto colado abre página não encontrada em alguns aparelhos: o link sai limpo
+    textos = [re.sub(r"(https?://[^\s<>]*[^\s<>.,;:!?])[.,;:!?]+(?=\s|$)", r"\1", t) for t in textos]
     # Uma ou duas mensagens curtas, enviadas em sequencia — como uma
     # pessoa escreve. A resposta fixa de saida vem em `resposta`.
     anexo = None

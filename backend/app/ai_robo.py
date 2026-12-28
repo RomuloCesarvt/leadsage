@@ -303,6 +303,83 @@ def classificar_contato(mensagens: List[Dict[str, Any]], gerar_json: Optional[Ca
     return {"robo": r.get("robo") is True, "motivo": str(r.get("motivo") or "").strip()[:160], "usou_ia": True}
 
 
+# "Como posso ajudar?", "do que se trata?", "agradece seu contato": a pessoa (ou a saudação automática do WhatsApp dela) só ABRIU a conversa.
+# Não pediu nem aceitou a prévia: mandar o link aqui atropela. É a hora de explicar por que escrevemos e pedir licença para mostrar.
+_CONVIDOU_A_FALAR = re.compile(
+    r"\b(?:como|em que|no que|de que forma)(?: (?:eu|nos|a gente))? (?:posso|podemos|possamos|poderia|poderiamos|consigo|conseguimos)(?: (?:te|lhe|voce|vc|voces))? (?:ajud\w+|auxili\w+|ser util|atende\w*)\b|"
+    r"\b(?:do|de) que se trata\b|\bqual (?:e |seria )?(?:o |a )?(?:assunto|motivo|proposta|ideia)\b|\bpois nao\b|\bpode (?:falar|dizer|explicar|me falar|me dizer|me explicar)\b|"
+    r"\b(?:me )?(?:fal[ae]|cont[ae]|expli(?:ca|que)) (?:mais|melhor)\b|\bque previa\b|\bcomo assim\b|\bnao entendi\b|\bo que (?:e|seria) isso\b|\bquem (?:e|fala|esta falando)\b")
+_SO_SAUDOU = re.compile(
+    r"\bagrade[cs]\w+ (?:o |a |pelo |pela |por )?(?:seu |sua |teu )?(?:contato|mensagem)\b|\bobrigad[oa] (?:por|pelo|pela)(?: \w+){0,3} (?:contato|mensagem)\b|\bseja (?:muito )?bem vind\w+|"
+    r"^(?:(?:oi+e?|ola+|opa|bom dia|boa tarde|boa noite|tudo bem|td bem|tudo bom|como vai|e voce|e vc|com voce|com vc)\b ?)+$")
+_NAO_E_ACEITE = re.compile(
+    r"\bpode (?:falar|dizer|explicar|me falar|me dizer|me explicar|deixar)\b|"
+    r"\b(?:envie|mande|deixe|escreva|digite|informe)(?: aqui| nos| me)?(?: (?:a|o|sua|seu|uma|um))* (?:mensagem|duvida|pergunta|recado|nome|solicitacao)\b")
+_MOSTROU_INTERESSE = re.compile(
+    r"\b(?:sim|pode|podem|claro|quero|queremos|queria|gostaria|manda\w*|mande\w*|envi[ae]\w*|mostr[ae]\w*|interess\w*|aceito|ok|okay|beleza|blz|bora|vamos (?:la|sim|nessa|ver)|link|ver|gostei|com certeza)\b")
+
+
+def _plano(texto: str) -> str:
+    return " ".join(_normal(texto).split())
+
+
+def _falas_dele_agora(mensagens: List[Dict[str, Any]]) -> List[str]:
+    """O que o contato escreveu desde a nossa última fala, em ordem."""
+    fim: List[str] = []
+    for m in reversed([m for m in mensagens if m.get("texto")]):
+        if m.get("de") != "contato":
+            break
+        fim.append(m["texto"])
+    return fim[::-1]
+
+
+def _mostrou_interesse(texto: str) -> bool:
+    return bool(_MOSTROU_INTERESSE.search(_NAO_E_ACEITE.sub(" ", _plano(texto))))
+
+
+def convidou_a_falar(mensagens: List[Dict[str, Any]]) -> bool:
+    """Perguntou como ajudar ou do que se trata: espera uma explicação nossa."""
+    return so_abriu_a_conversa(mensagens) and any(_CONVIDOU_A_FALAR.search(_plano(t)) for t in _falas_dele_agora(mensagens))
+
+
+def so_abriu_a_conversa(mensagens: List[Dict[str, Any]]) -> bool:
+    """Só cumprimentou, agradeceu o contato ou perguntou como ajudar / do que se trata, SEM pedir nem aceitar nada."""
+    falas = _falas_dele_agora(mensagens)
+    if not falas or any(_mostrou_interesse(t) for t in falas):
+        return False
+    return any(_CONVIDOU_A_FALAR.search(_plano(t)) or _SO_SAUDOU.search(_plano(t)) for t in falas)
+
+
+def _bloco_da_abertura(sem_previa: bool, ja_explicou: bool) -> str:
+    mostrar = "oferecer o próximo passo (uma visita ou um orçamento)" if sem_previa else "mostrar uma prévia de como poderia ficar"
+    return ("\n\n== AGORA: ELE SÓ ABRIU A CONVERSA (vale mais que as regras acima) ==\n"
+            "A última fala dele é um cumprimento, um agradecimento pelo contato ou uma pergunta (\"como posso ajudar?\", \"do que se trata?\"). "
+            "Ele NÃO pediu e NÃO aceitou ver nada: isso não é um \"sim\" à sua oferta.\n"
+            "- PROIBIDO nesta resposta: mandar link ou marcador, \"segue o link\", \"como comentei\", começar com \"Claro\" ou \"Perfeito\" como se ele tivesse aceitado.\n"
+            + ("- Você já explicou a proposta: responda só ao que ele disse, em uma frase curta.\n" if ja_explicou else
+               "- Pode ser a saudação automática do WhatsApp dele. Se ela pergunta como ajudar, responda mesmo assim (não marque \"automatica\").\n"
+               "- 1ª mensagem: responda à pergunta dele com calma, explicando em palavras simples por que você escreveu, o que faz e o que isso muda para o negócio DELE, "
+               "com um fato real do dossiê que ainda não foi dito. Sem repetir frases da abordagem.\n"
+               f"- 2ª mensagem: UMA pergunta curta, de sim ou não, pedindo licença para {mostrar}.\n")
+            + "- \"enviar_previa\": false. Sem preço e sem reunião agora.\n")
+
+
+ERRO_LINK_SEM_ACEITE = ("você mandou (ou prometeu) o link da prévia, mas ele só cumprimentou ou perguntou como ajudar: NÃO pediu nem aceitou ver. "
+                        "Tire o link, explique primeiro o motivo do contato e a proposta, e termine perguntando se pode mostrar")
+_ENTREGA_DA_PREVIA = re.compile(r"\b(segue|aqui est[aá]|vou (?:te )?(?:mandar|enviar)|j[aá] (?:te )?(?:mando|envio)|estou (?:te )?(?:mandando|enviando))\b[^.?!]{0,40}\b(link|pr[eé]via)\b", re.I)
+
+
+def explicacao_da_proposta(mensagens: List[Dict[str, Any]], cfg: Dict[str, Any], lead: Optional[Dict[str, Any]]) -> List[str]:
+    """A explicação escrita em código, para quando a IA insiste no link, trata a pergunta como robô ou está fora do ar. Vazio quando não se aplica."""
+    from app import idioma
+    if ai_oferta.sem_previa(cfg) or ai_oferta.so_card(cfg) or idioma.da_conversa(mensagens) not in ("", "pt"):
+        return []
+    empresa = str((lead or {}).get("company") or (lead or {}).get("name") or "").strip()
+    return [f"Na verdade, sou eu que queria ajudar{' a ' + empresa if empresa else ' vocês'} 🙂 Eu crio sites para negócios locais: quem pesquisa no Google encontra os serviços, "
+            "o endereço e já chama direto no WhatsApp.",
+            "Quer que eu te mostre uma ideia de como ficaria o de vocês? Se não fizer sentido agora, é só me dizer."]
+
+
 _PEDIU_ENVIO = re.compile(r"\b(mand[aeo]\w*|envi[aeo]\w*|pass[aeo]\w*|encaminh\w*)\b")
 _PEDIU_ALVO = re.compile(r"\b(link|site|previa|mostr\w*|repass\w*|encaminh\w*|avali\w*|olhar|ver)\b")
 
@@ -310,7 +387,7 @@ _PEDIU_ALVO = re.compile(r"\b(link|site|previa|mostr\w*|repass\w*|encaminh\w*|av
 def pediu_o_link(texto: str) -> bool:
     """Quem escreveu (o dono OU a secretária/recepção) pediu ou aceitou receber a prévia: "pode mandar que eu mostro pra doutora",
     "me envia o link", "manda aí que eu repasso". É um aceite: o link vai na hora."""
-    t = _normal(texto)
+    t = _NAO_E_ACEITE.sub(" ", _plano(texto))       # "envie sua mensagem que já vamos ver" é saudação da empresa, não pedido do link
     return bool(t and _PEDIU_ENVIO.search(t) and _PEDIU_ALVO.search(t))
 
 
@@ -330,15 +407,11 @@ def aceitou_a_previa(mensagens: List[Dict[str, Any]], lead: Optional[Dict[str, A
 
     Conferido em código porque a IA (principalmente quando cai para um modelo menor) já respondeu "como posso ajudar?" a um "pode"."""
     falas = [m for m in mensagens if m.get("texto")]
-    fim = []
-    for m in reversed(falas):
-        if m.get("de") != "contato":
-            break
-        fim.append(m.get("texto", ""))
+    fim = _falas_dele_agora(mensagens)
     if not fim:
         return False
-    # as falas dele desde a nossa última, em ordem ("Boa tarde" + "Pode")
-    dele = _normal(" ".join(reversed(fim)))
+    # as falas dele desde a nossa última, em ordem ("Boa tarde" + "Pode"); a saudação automática da empresa no meio não esconde o aceite
+    dele = _normal(" ".join(t for t in fim if not (_SO_SAUDOU.search(_plano(t)) and _CONVIDOU_A_FALAR.search(_plano(t)) and not _mostrou_interesse(t))))
     if not dele or len(dele.split()) > 10 or re.search(r"\b(nao|agora nao|depois|talvez|sem interesse)\b", dele):
         return False
     if not _AFIRMA.match(dele):
@@ -515,7 +588,16 @@ def decidir(
                        card=ai_oferta.usa_card(cfg))
 
     prompt = montar_prompt(mensagens, canal, perfil, cfg, lead, raio=raio, sdr=sdr)
+    abertura = so_abriu_a_conversa(mensagens)
+    ja_explicou = bool((sdr or {}).get("explicou_proposta"))
+    espera_explicacao = abertura and not ja_explicou and convidou_a_falar(mensagens)
+    if abertura:
+        prompt += _bloco_da_abertura(ai_oferta.sem_previa(cfg), ja_explicou)
     n = normalizar(gerar_json(prompt), sdr)
+    if espera_explicacao and n.get("automatica") and _CONVIDOU_A_FALAR.search(_plano(texto)):      # a ÚLTIMA fala é o convite (propaganda depois dele fica sem resposta)
+        # "Fulano agradece seu contato. Como posso ajudar?": pode ser automática, mas é um convite. Explica UMA vez; se repetir, silêncio.
+        explicacao = n["mensagens"] or explicacao_da_proposta(mensagens, cfg, lead)
+        n["automatica"], n["mensagens"] = not explicacao, explicacao
     # o modelo percebeu que o outro lado e um atendimento automatico ou propaganda: nao se responde
     if n.get("automatica") and not n["mensagens"]:
         return Decisao(automatica=True, usou_ia=True, sdr=n["sdr"], motivo="parece uma resposta automática (outro robô)")
@@ -544,18 +626,28 @@ def decidir(
     n["mensagens"] = resolver_marcadores(n["mensagens"], lead)
     # o cliente aceitou e nao ha previa: o servico vai criar o site e trocar o marcador (vale so quando o modelo avisou)
     criar_previa = (bool(n.get("enviar_previa")) and not ((lead or {}).get("site_publicado") or "").strip()
-                    and not ai_oferta.sem_previa(cfg) and not card_so)    # ar-condicionado e promoção só com card: nunca há prévia para criar
-    erros = problemas_da_resposta(n["mensagens"], cfg, mensagens, lead or {}, criar_previa, (sdr or {}).get("momento_valor", "")) + forma_do_preco(n["mensagens"], mensagens)
+                    and not ai_oferta.sem_previa(cfg) and not card_so and not abertura)    # ar-condicionado e promoção só com card: nunca há prévia para criar
+
+    def link_sem_aceite() -> List[str]:
+        return [ERRO_LINK_SEM_ACEITE] if abertura and (_tem_link(n["mensagens"]) or any(_ENTREGA_DA_PREVIA.search(t) for t in n["mensagens"])) else []
+
+    erros = (link_sem_aceite() + problemas_da_resposta(n["mensagens"], cfg, mensagens, lead or {}, criar_previa, (sdr or {}).get("momento_valor", ""))
+             + forma_do_preco(n["mensagens"], mensagens))
     if erros:
         correcao = (prompt + "\n\n== SUA RESPOSTA ANTERIOR FOI RECUSADA ==\n"
                     + "\n".join(f"- {e}" for e in erros)
                     + "\nReescreva sem isso. Para negar algo, basta dizer que não é possível.")
         n = normalizar(gerar_json(correcao), sdr)
         n["mensagens"] = resolver_marcadores(n["mensagens"], lead)
-        restantes = problemas_da_resposta(n["mensagens"], cfg, mensagens, lead or {}, criar_previa, (sdr or {}).get("momento_valor", ""))
+        restantes = link_sem_aceite() + problemas_da_resposta(n["mensagens"], cfg, mensagens, lead or {}, criar_previa, (sdr or {}).get("momento_valor", ""))
+        if (restantes or not n["mensagens"]) and espera_explicacao:
+            n["mensagens"] = explicacao_da_proposta(mensagens, cfg, lead) or n["mensagens"]
+            restantes = link_sem_aceite() if n["mensagens"] else restantes
         if restantes:
             return Decisao(passar_para_humano=True, usou_ia=True, sdr=n["sdr"],
                            motivo="a resposta do robô não passou na conferência (" + restantes[0][:110] + ") — responda você")
+    if espera_explicacao and n["mensagens"]:
+        n["sdr"] = {**n["sdr"], "explicou_proposta": True}
     humano = n["passar_para_humano"]
     anexar_criativo = False
 

@@ -984,6 +984,7 @@ async def site_publico(slug: str, request: Request):
     sufixo aleatorio, entao o endereco nao se adivinha, e o noindex
     mantem o site fora do Google enquanto e so uma amostra de venda.
     """
+    slug = slug.rstrip(".,;:!?)")          # links já enviados com o ponto final colado também abrem
     html = await html_publico(slug)
     if not html:
         raise HTTPException(status_code=404, detail="Site não encontrado.")
