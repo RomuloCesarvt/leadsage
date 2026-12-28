@@ -357,7 +357,7 @@ async def avaliar_chat(uid: str, telefone: str, nome: str, mensagens: list, ativ
     ultima = conversa["mensagens"][-1] if conversa["mensagens"] else None
     marca = str((ultima or {}).get("meta_id") or (ultima or {}).get("em") or (ultima or {}).get("texto") or "")
     if ativar is not None:
-        if ativar and conversa.get("optout"):
+        if ativar and ai_robo.quis_sair(conversa):
             raise PermissionError("Esta pessoa pediu para não receber mais mensagens. O robô não pode ser religado.")
         conversa["robo_ativo"] = bool(ativar)
         if ativar:
@@ -396,6 +396,16 @@ def _marcar(conversa: Dict[str, Any], motivo: str) -> None:
     conversa["precisa_humano"] = True
     conversa["motivo"] = motivo
 
+
+
+async def _tirar_da_fila(uid: str, conversa: Dict[str, Any]) -> None:
+    """Quem nao quer mais mensagens sai da fila e da regua de seguimentos na hora."""
+    if not conversa.get("lead_id"):
+        return
+    try:
+        await fila_envio.cancelar_do_lead(uid, conversa["lead_id"], "a pessoa pediu para não receber mensagens")
+    except Exception as exc:
+        print(f"Robo: nao limpou a fila de quem saiu: {type(exc).__name__}: {exc}")
 
 
 def _semear_do_whatsapp(conversa: Dict[str, Any], contexto: Optional[list]) -> None:
@@ -628,6 +638,23 @@ async def _processar(
         await robo_store.salvar_conversa(uid, conversa)
         return conversa
 
+    # "Pare" vale sempre: com o robo pausado, desligado, sem plano ou com voce conduzindo, o pedido fica registrado (sem resposta automatica).
+    # Quando o robo pode falar, o caminho normal registra e se despede.
+    from app.ai_robo import pediu_para_sair
+    pediu_saida = conversa["mensagens"][-1].get("de") == "contato" and pediu_para_sair(conversa["mensagens"][-1].get("texto") or "")
+
+    async def registrar_saida() -> Dict[str, Any]:
+        conversa.update({"optout": True, "robo_ativo": False, "precisa_humano": False, "motivo": "pediu para não receber mais",
+                         "silencio": "Esta pessoa pediu para não receber mensagens."})
+        await _atualizar_pipeline(uid, conversa, {"etapa": "perdido"})
+        await _tirar_da_fila(uid, conversa)
+        return await salvar()
+
+    if pediu_saida and not conversa.get("optout") and (
+            not cfg.get("ativo") or not conversa.get("robo_ativo") or conversa.get("precisa_humano") or _conduzida_por_voce(item, conversa)
+            or (lead and not agentes.atende_o_robo(lead.get("agente")))):
+        return await registrar_saida()
+
     if adiar:
         return await salvar()
 
@@ -676,6 +703,8 @@ async def _processar(
     # 4. plano
     perfil = await get_profile(uid)
     if not acesso_total(email) and not tem_recurso(perfil.plan_id or "previa", "robo_ia"):
+        if pediu_saida:
+            return await registrar_saida()
         _marcar(conversa, "seu plano não inclui o robô de atendimento")
         return await salvar()
 
@@ -703,7 +732,7 @@ async def _processar(
         return fresca  # a outra chamada ganhou
 
     # 5 e 6. regras fixas, depois IA
-    gerador = gerar or _gerador_padrao()
+    gerador = gerar or ((lambda _p: {}) if pediu_saida else _gerador_padrao())     # a saida e regra fixa: nao pode depender de a IA estar de pe
     await _carregar_especialista(lead)
     from app import ia_gate
     ia_gate.PRIORIDADE.set("alta")      # responder quem escreveu vem antes de gerar lote: a conversa não espera na fila da IA
@@ -711,7 +740,7 @@ async def _processar(
     motivo_falha = ""
     # base de conhecimento (RAG): só os trechos que respondem ao que o lead perguntou entram no prompt
     from app import conhecimento
-    cfg_ia = {**cfg, "_conhecimento": await conhecimento.consultar_para_o_robo(uid, conversa["mensagens"])}
+    cfg_ia = {**cfg, "_conhecimento": "" if pediu_saida else await conhecimento.consultar_para_o_robo(uid, conversa["mensagens"])}
     try:
         decisao = await asyncio.wait_for(
             asyncio.to_thread(
@@ -761,6 +790,7 @@ async def _processar(
         conversa["optout"] = True
         conversa["robo_ativo"] = False
         conversa["motivo"] = decisao.motivo
+        await _tirar_da_fila(uid, conversa)
 
     if decisao.resposta and decisao.usou_ia:
         try:

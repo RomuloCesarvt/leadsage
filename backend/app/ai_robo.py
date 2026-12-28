@@ -31,8 +31,7 @@ MAX_RESPOSTAS_SEGUIDAS = 12
 # nao e pedido para sair.
 PEDIDOS_DE_SAIDA = (
     "pare", "parar", "para", "sair", "stop", "cancelar", "descadastrar",
-    "remover", "me tira", "me remove", "nao me mande", "nao mande mais",
-    "nao envie mais", "bloquear", "unsubscribe",
+    "remover", "bloquear", "unsubscribe",
 )
 
 # Recusa nao e pedido para sair. "Nao tenho interesse no momento" e um
@@ -130,11 +129,26 @@ def _normal(texto: str) -> str:
 FINAIS_DE_SAIDA = ("parar", "pare", "stop", "remover", "descadastrar", "bloquear")
 
 # Inequivocos em qualquer posicao da mensagem.
-PEDIDOS_FORTES = (
-    "nao me mande", "nao mande mais", "nao envie mais", "me tira", "me remove",
-    "descadastrar", "unsubscribe", "para de mandar", "pare de mandar",
-    "parem de mandar", "nao me chame", "nao entre em contato",
-)
+_VERBO_TIRAR = r"(?:tira|tire|tirem|remove|remova|removam|exclui|exclua|excluam|retira|retire|retirem|apaga|apague|apaguem)"
+_NAO_MANDE = r"(?:mande|mandem|envie|enviem|escreva|escrevam|chame|chamem|perturbe|perturbem|incomode|incomodem|procure|procurem)"
+PEDIDOS_FORTES = tuple(re.compile(p) for p in (
+    r"\b(?:descadastrar|unsubscribe)\b",
+    r"\b(?:para|pare|parem|parar) de (?:me )?(?:mandar|enviar|escrever|chamar|incomodar|perturbar)\b",
+    # "nao me mande audio" e "nao me chame de senhor" sao conversa, nao saida
+    rf"\bnao me {_NAO_MANDE}\b(?! (?:o |a |um |uma |de )?(?:audio|video|foto|link|arquivo|senhor|senhora|de )\w*)(?! de\b)",
+    rf"\bnao (?:me )?{_NAO_MANDE} mais\b(?! (?:audio|video|foto|link)\w*)",
+    r"\bnao (?:me )?(?:entre|entrem) (?:mais )?em contato\b",
+    r"\bnao (?:quero|queremos|desejo|desejamos|gostaria de) (?:mais )?receber(?: mais)?(?: (?:suas|essas|esses|estas|esse|este|essa|sua|seu|mais|nenhuma|nenhum))*"
+    r"(?:$| (?:mensage\w+|msgs?|contatos?|propagandas?|ofertas?|nada|isso|spam)\b)",
+    # "me tira uma duvida" fica de fora: so vale tirar DA LISTA (ou "me tira", "me tira daqui")
+    rf"\bme {_VERBO_TIRAR}(?:$| por favor| daqui| disso| (?:da|dessa|desta|de|desse|deste|do)(?: \w+)? (?:lista|contatos|grupo|cadastro|base)\b)",
+    rf"\bme {_VERBO_TIRAR} (?:da|dessa|desta|do|desse|deste) (?:lista|grupo|cadastro|base)\b",
+    rf"\b{_VERBO_TIRAR} (?:o )?meu (?:numero|contato|telefone|nome)\b(?! (?:do|da|no|na) (?:site|pagina|previa|google|mapa|rodape|topo)\b)",
+    r"\bvou te (?:bloquear|denunciar)\b|\bvou (?:bloquear|denunciar) (?:voces?|esse|este|seu|o) ?(?:numero|contato|spam)?\b",
+))
+
+# O que pode vir depois de "pare", "sair", "cancelar" sem mudar o sentido. "sair caro?" e "cancelar o que?" nao sao saida.
+_DEPOIS_DA_SAIDA = re.compile(r"(?:por favor|pf|pfv|pfvr|please|ja|agora|obrigad[oa]|com isso|isso|tudo|(?:da|dessa|desta) lista|(?:as |essas )?mensagens)(?: por favor| obrigad[oa])?$")
 
 
 def pediu_para_sair(texto: str) -> bool:
@@ -148,7 +162,7 @@ def pediu_para_sair(texto: str) -> bool:
     t = _normal(texto)
     if not t:
         return False
-    if any(forte in t for forte in PEDIDOS_FORTES):
+    if any(forte.search(t) for forte in PEDIDOS_FORTES):
         return True
 
     palavras = len(t.split())
@@ -157,14 +171,24 @@ def pediu_para_sair(texto: str) -> bool:
             return True
         if frase == "para":
             continue
-        curta = palavras <= len(frase.split()) + 2
-        # "nao quero obrigado", "pare por favor"
-        if curta and t.startswith(frase + " "):
+        # "pare por favor", "sair da lista"
+        if t.startswith(frase + " ") and _DEPOIS_DA_SAIDA.match(t[len(frase) + 1:]):
             return True
         # "ok obrigado, pode parar"
         if frase in FINAIS_DE_SAIDA and palavras <= 6 and re.search(rf"\b{re.escape(frase)}$", t):
             return True
     return False
+
+
+def quis_sair(conversa: Optional[Dict[str, Any]]) -> bool:
+    """A pessoa nao quer mais mensagens: ja esta marcada, ou a ULTIMA fala dela e um pedido de saida que ninguem marcou
+    (chegou com o robo pausado, antes de o pedido valer em qualquer situacao)."""
+    if not conversa:
+        return False
+    if conversa.get("optout"):
+        return True
+    ultima = next((m for m in reversed(conversa.get("mensagens") or []) if m.get("de") == "contato"), None)
+    return bool(ultima) and pediu_para_sair(str(ultima.get("texto") or ""))
 
 
 def recusou(texto: str) -> bool:

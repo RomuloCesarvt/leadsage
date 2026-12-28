@@ -1952,7 +1952,8 @@ async def robo_ligar_desligar(cid: str, req: RoboAtivoRequest, user: dict = Depe
     conversa = await robo_store.obter_conversa(uid, cid)
     if not conversa:
         raise HTTPException(status_code=404, detail="Conversa não encontrada.")
-    if req.ativo and conversa.get("optout"):
+    from app.ai_robo import quis_sair
+    if req.ativo and quis_sair(conversa):
         # Religar o robo para quem pediu para sair e o caminho mais curto
         # para denuncia e banimento do numero.
         raise HTTPException(

@@ -136,7 +136,7 @@ async def disparar(
 
         cid = robo_store.id_da_conversa("whatsapp", contato)
         antiga = await robo_store.obter_conversa(uid, cid)
-        if antiga and antiga.get("optout"):
+        if await robo_store.saiu_do_whatsapp(uid, contato):
             ignorados.append({"id": lead_id, "nome": nome, "motivo": "pediu para não receber mensagens"})
             continue
         if antiga and antiga.get("mensagens"):

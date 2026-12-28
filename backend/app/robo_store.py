@@ -418,6 +418,28 @@ def visao_publica(canal: Optional[Dict[str, Any]], url_base: str) -> Dict[str, A
 
 # ----------------------------------------------------------- conversas
 
+def formas_do_numero(telefone: str) -> List[str]:
+    """O mesmo celular brasileiro com e sem o 9 na frente (o WhatsApp guarda numeros antigos sem ele)."""
+    d = re.sub(r"\D", "", str(telefone or ""))
+    if len(d) in (10, 11):
+        d = "55" + d
+    formas = [d] if d else []
+    if d.startswith("55") and len(d) == 13 and d[4] == "9":
+        formas.append(d[:4] + d[5:])
+    elif d.startswith("55") and len(d) == 12 and d[4] in "6789":
+        formas.append(d[:4] + "9" + d[4:])
+    return formas
+
+
+async def saiu_do_whatsapp(uid: str, telefone: str) -> bool:
+    """Este numero, em qualquer das formas, pediu para nao receber mais mensagens?"""
+    from app.ai_robo import quis_sair
+    for forma in formas_do_numero(telefone):
+        if quis_sair(await obter_conversa(uid, id_da_conversa("whatsapp", forma))):
+            return True
+    return False
+
+
 async def obter_conversa(uid: str, cid: str) -> Optional[Dict[str, Any]]:
     try:
         no_sql = await _sql_get(f"conversa:{uid}:{cid}")

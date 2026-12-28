@@ -271,6 +271,7 @@ async def historico_do_contato(uid: str, lead: Dict[str, Any], canal: str, exist
             if any(m.get("de") in ("robo", "voce") for m in conversa["mensagens"]):
                 como = como or "whatsapp"
                 quando = max(quando, str(conversa.get("atualizado") or ""))
+        optout = optout or await robo_store.saiu_do_whatsapp(uid, telefone)       # o mesmo número com ou sem o 9 na frente
     if not quando and not optout:
         item = await pipeline_store.obter(uid, lid)
         if item and (pipeline_store.etapa_valida(item.get("etapa", "")) or "Novo Lead") != "Novo Lead":
@@ -328,7 +329,7 @@ async def contatos_ja_abordados(uid: str) -> Dict[str, str]:
 
 async def _retorno_ainda_vale(uid: str, item: Dict[str, Any]) -> bool:
     """Retorno pedido pela pessoa para quem JÁ tem conversa: a conversa existir não o derruba, mas uma resposta (ou SAIR) depois de escrito, sim."""
-    if not item.get("retorno"):
+    if not item.get("retorno") or await robo_store.saiu_do_whatsapp(uid, (item.get("contato") or {}).get("phone") or ""):
         return False
     conversa = await robo_store.obter_conversa(uid, robo_store.id_da_conversa("whatsapp", _telefone_com_pais((item.get("contato") or {}).get("phone"))))
     if not conversa:

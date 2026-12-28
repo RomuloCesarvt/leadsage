@@ -444,6 +444,11 @@ async def tarefas(canal: Dict[str, Any], agora: Optional[datetime] = None) -> Di
     elif not pode:
         motivo_sem_frio = motivo_politica
     elif not saida:
+        # última conferência antes de sair: quem pediu para parar não recebe, mesmo que a mensagem já estivesse aprovada
+        while pendentes and await robo_store.saiu_do_whatsapp(uid, pendentes[0]["contato"]["phone"]):
+            fora = pendentes.pop(0)
+            fora.update({"status": "pulado", "motivo": "a pessoa pediu para não receber mensagens"})
+            await fila_envio._gravar(uid, fora)
         if pendentes:
             i = pendentes[0]
             i["status"], i["enviando_em"] = "enviando", agora.isoformat()

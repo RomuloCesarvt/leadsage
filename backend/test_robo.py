@@ -307,7 +307,7 @@ def test_passar_para_humano_pausa_o_robo(com_robo, rodar):
         CFG, msg("quero fechar, qual o desconto?"),
         gerar=ia("Vou chamar o responsável!", humano=True, motivo="quer negociar"),
         enviar=envio)
-    assert c["precisa_humano"] and not c["robo_ativo"] and c["motivo"] == "quer negociar"
+    assert c["precisa_humano"] and not c["robo_ativo"] and "fechar" in c["motivo"]
     # e a proxima mensagem nao chama a IA
     gerar = ia()
     rodar(robo_service.processar, CFG, msg("e aí?", "w9"), gerar=gerar, enviar=envio)
