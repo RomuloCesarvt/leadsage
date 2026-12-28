@@ -6,7 +6,7 @@ import { useApp } from '../context/AppContext';
 import { ehEmpresa } from '../lib/modoDaConta';
 import { MESES, milhar, montarCenas, type Cena, type Posicao, type Retrospectiva as Dados } from '../lib/retrospectiva';
 import { FONTES, SANS, TEMAS, cardDaRetrospectiva, pintarMapa, type Tema } from '../lib/retrospectivaArte';
-import { criarTrilha, guardarMusica, lerMusica, tocarArquivo, type Som } from '../lib/retrospectivaMusica';
+import { FAIXA, guardarMusica, lerMusica, tocarArquivo, tocarFaixa, type Som } from '../lib/retrospectivaMusica';
 import { LogoMark } from './Logo';
 
 const TEMPO_MS = 8000;
@@ -245,12 +245,13 @@ const MenuDaMusica: React.FC<{ musica: Musica; arquivo: File | null; escolher: (
   );
   return (
     <div data-testid="menu-musica" className="absolute right-0 top-13 z-10 w-72 max-w-[calc(100vw-2.5rem)] p-2 rounded-2xl border border-white/15 bg-[#0c1528] shadow-[0_18px_50px_rgba(0,0,0,.5)]">
-      {opcao('leadsage', 'Música do LeadSage', Music)}
+      {opcao('leadsage', FAIXA.nome, Music)}
       {arquivo && opcao('minha', arquivo.name || 'Minha música', Music)}
       <button type="button" className={item} onClick={() => entrada.current?.click()}><FolderOpen className="w-4 h-4 shrink-0 text-blue-300" />{arquivo ? 'Trocar a minha música' : 'Usar uma música minha'}</button>
       {opcao('nenhuma', 'Sem música', VolumeX)}
       <input ref={entrada} type="file" accept="audio/*,.mp3,.m4a,.wav,.ogg" className="hidden" onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) trocar(f); }} />
-      <p role="status" className="px-3 pt-1 pb-2 text-[13px] text-[#b6c3dc]">{aviso || 'A música escolhida fica só neste aparelho.'}</p>
+      <p role="status" className="px-3 pt-1 pb-2 text-[13px] text-[#b6c3dc]">{aviso || 'A sua música fica só neste aparelho.'}</p>
+      <p className="px-3 pt-2 pb-2 border-t border-white/10 text-[13px] text-[#b6c3dc]">“<a href={FAIXA.pagina} target="_blank" rel="noreferrer" className="underline">{FAIXA.nome}</a>”, de {FAIXA.artista}. Licença <a href={FAIXA.licenca} target="_blank" rel="noreferrer" className="underline">CC BY 4.0</a>.</p>
     </div>
   );
 };
@@ -306,7 +307,7 @@ export const Retrospectiva: React.FC<{ ano: number; fechar: () => void }> = ({ a
   const espera = musica === 'minha' && arquivo === undefined;
   useEffect(() => {
     if (!pronta || musica === 'nenhuma' || espera) return;
-    try { trilha.current = minha ? tocarArquivo(minha, () => { escolher('leadsage'); setAvisoMusica('Não consegui tocar esse arquivo. Tente um MP3.'); }) : criarTrilha(); } catch { trilha.current = null; }
+    try { trilha.current = minha ? tocarArquivo(minha, () => { escolher('leadsage'); setAvisoMusica('Não consegui tocar esse arquivo. Tente um MP3.'); }) : tocarFaixa(); } catch { trilha.current = null; }
     return () => { trilha.current?.fechar(); trilha.current = null; };
   }, [pronta, musica, minha, espera, escolher]);
   // só toca com a retrospectiva na frente: para na pausa, em outra aba e ao sair
