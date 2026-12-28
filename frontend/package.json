@@ -14,7 +14,7 @@
     "geo": "node scripts/gerar-geo.mjs",
     "test:geo": "npx tsx src/lib/geo.test.ts",
     "test:sondagem": "npx tsx src/lib/sondagem.test.ts",
-    "test:equipe": "npx tsx src/lib/equipe.test.ts && npx tsx src/lib/equipeAcoes.test.ts",
+    "test:equipe": "npx tsx src/lib/equipe.test.ts && npx tsx src/lib/equipeAcoes.test.ts && npx tsx src/lib/retrospectiva.test.ts && npx tsx src/lib/instalar.test.ts",
     "icones": "python scripts/gerar-icones.py",
     "test:imagem": "npx tsx src/lib/imagem.test.ts",
     "test:textos": "npx tsx src/templates/sites/textos.test.ts",

@@ -6,6 +6,8 @@ import type { DesempenhoPorSegmento } from '../../types';
 import { agrupar, destaques as destaquesDe, segmentosDasLinhas, type Visao } from '../../lib/desempenho';
 import { useApp } from '../../context/AppContext';
 import { PrecisaDeVoce } from '../PrecisaDeVoce';
+import { CartaoRetrospectiva } from '../CartaoRetrospectiva';
+import { InstalarApp } from '../InstalarApp';
 import { pedirFiltroDoPipeline, pedirBuscaDeLeads } from '../../lib/atalhosDoPainel';
 
 export const DashboardScreen: React.FC = () => {
@@ -62,6 +64,9 @@ export const DashboardScreen: React.FC = () => {
           Nova Busca
         </button>
       </div>
+
+      <InstalarApp tipo="cartao" />
+      <CartaoRetrospectiva />
 
       {/* Row 1: 3 Big Cards */}
       <div className="grid grid-cols-2 md:grid-cols-3 gap-3 md:gap-6 mb-3 md:mb-6">

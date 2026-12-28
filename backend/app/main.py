@@ -1301,6 +1301,21 @@ async def dashboard_segmentos(user: dict = Depends(usuario_do_espaco)):
         return {"segmentos": [], "destaques": {"responde_mais": None, "mais_interesse": None, "mais_pedem_link": None}, "minimo_para_taxa": 3}
 
 
+@app.get("/api/retrospectiva")
+async def retrospectiva_do_ano(ano: Optional[int] = None, user: dict = Depends(usuario_do_espaco)):
+    """A retrospectiva do ano de quem está logado (só os dados da própria conta, no modo ativo)."""
+    from app import retrospectiva
+    vez = retrospectiva.ano_da_vez()
+    ano = ano or vez
+    if not 2024 <= ano <= vez + 1:
+        raise HTTPException(status_code=400, detail="Ano inválido.")
+    try:
+        return await retrospectiva.do_usuario(_espaco(user), user.get("uid"), ano)
+    except Exception as exc:
+        print(f"Retrospectiva: falha ao calcular: {type(exc).__name__}: {exc}")
+        raise HTTPException(status_code=503, detail="Não consegui montar a sua retrospectiva agora. Tente de novo em instantes.")
+
+
 @app.get("/api/pipeline")
 async def pipeline_listar(user: dict = Depends(usuario_do_espaco)):
     await exigir_recurso(user, "pipeline", "O pipeline")

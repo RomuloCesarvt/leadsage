@@ -1,3 +1,4 @@
+import type { Retrospectiva } from '../lib/retrospectiva';
 import type { DadosDaEquipe, RespostaDaEquipe } from '../lib/equipe';
 import type {
   DesempenhoPorSegmento,
@@ -398,6 +399,10 @@ export const api = {
 
   async reguaDeSeguimentos(): Promise<ReguaDeSeguimentos> {
     return await fetchWithToken('/robo/regua');
+  },
+
+  async retrospectiva(ano: number): Promise<Retrospectiva> {
+    return await fetchWithToken(`/retrospectiva?ano=${ano}`);
   },
 
   async segmentosDoDashboard(): Promise<DesempenhoPorSegmento> {

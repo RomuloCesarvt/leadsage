@@ -1,0 +1,200 @@
+"""Retrospectiva do ano: o que CADA usuário fez no LeadSage, contado só com o que já está guardado na conta dele.
+
+Nada é estimado: o que não tem registro não aparece. Conversas guardam as últimas 200 mensagens, então numa conversa enorme o total
+fica para menos, nunca para mais. O ano é o do horário de Brasília.
+"""
+import re
+from collections import Counter
+from datetime import datetime, timedelta, timezone
+from typing import Any, Dict, List, Optional
+
+from app import desempenho, pipeline_store
+
+BRASILIA = timezone(timedelta(hours=-3))
+VALE_POR = timedelta(hours=6)            # ler todas as conversas pesa: o resultado fica guardado por algumas horas
+VERSAO = 1                               # mudou a conta? sobe aqui e o resultado guardado é refeito
+MINIMO_PARA_HABITO = 10                  # com menos respostas que isto, "o melhor horário" seria acaso
+DIAS = ("segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo")
+
+
+def ano_da_vez(agora: Optional[datetime] = None) -> int:
+    """Em janeiro ainda é a retrospectiva do ano que acabou; no resto do tempo, a do ano corrente."""
+    d = (agora or datetime.now(timezone.utc)).astimezone(BRASILIA)
+    return d.year - 1 if d.month == 1 else d.year
+
+
+def _quando(iso: Any) -> Optional[datetime]:
+    try:
+        d = datetime.fromisoformat(str(iso or "").replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return (d if d.tzinfo else d.replace(tzinfo=timezone.utc)).astimezone(BRASILIA)
+
+
+def _texto(t: Any) -> str:
+    return re.sub(r"\s+", " ", str(t or "")).strip().lower()[:200]
+
+
+def _mais_comum(contagem: Counter, nomes: Dict[str, Counter]) -> str:
+    return nomes[contagem.most_common(1)[0][0]].most_common(1)[0][0] if contagem else ""
+
+
+def _titulo(r: Dict[str, Any]) -> Dict[str, str]:
+    """O "título" do ano, pelo que a pessoa mais fez de verdade."""
+    if r["vendas"] >= 5:
+        return {"nome": "Máquina de fechar negócio", "motivo": f"{r['vendas']} negócios fechados no ano"}
+    if r["reunioes"] >= 5:
+        return {"nome": "Agenda cheia", "motivo": f"{r['reunioes']} reuniões marcadas no ano"}
+    if r["conversas"] >= 30:
+        return {"nome": "Craque da conversa", "motivo": f"{r['conversas']} conversas atendidas no ano"}
+    if r["sites"] >= 10:
+        return {"nome": "Fábrica de sites", "motivo": f"{r['sites']} sites criados no ano"}
+    if r["leads"] >= 200:
+        return {"nome": "Caça-oportunidades", "motivo": f"{r['leads']} negócios encontrados no ano"}
+    return {"nome": "Só o começo", "motivo": "O primeiro passo já foi dado"}
+
+
+def calcular(ano: int, buscas: List[Dict[str, Any]], itens: List[Dict[str, Any]], fila: List[Dict[str, Any]], conversas: List[Dict[str, Any]],
+             sites: List[Dict[str, Any]], aberturas: List[Dict[str, Any]], visitas: List[Dict[str, Any]]) -> Dict[str, Any]:
+    dias, dia_da_semana, hora = set(), Counter(), Counter()
+    meses = {"leads": [0] * 12, "mensagens": [0] * 12}
+
+    def do_ano(iso: Any) -> Optional[datetime]:
+        d = _quando(iso)
+        if d is None or d.year != ano:
+            return None
+        dias.add(d.date())
+        return d
+
+    # buscas
+    n_buscas = leads = 0
+    ramos, cidades = Counter(), Counter()
+    nomes_r: Dict[str, Counter] = {}
+    nomes_c: Dict[str, Counter] = {}
+    for b in buscas:
+        d = do_ano(b.get("timestamp"))
+        if d is None:
+            continue
+        total = int(b.get("total_leads") or 0)
+        n_buscas, leads = n_buscas + 1, leads + total
+        meses["leads"][d.month - 1] += total
+        for bruto, conta, nomes in ((b.get("niche"), ramos, nomes_r), (b.get("location"), cidades, nomes_c)):
+            nome = str(bruto or "").strip()
+            if nome:
+                chave = desempenho.chave_do_segmento(nome)
+                conta[chave] += max(total, 1)
+                nomes.setdefault(chave, Counter())[nome] += 1
+
+    # abordagens da fila: quem não respondeu só existe aqui, porque a conversa nasce na resposta
+    abordados, ja_contadas, enviadas = set(), set(), 0
+    for f in fila:
+        d = do_ano(f.get("enviado_em")) if f.get("status") == "enviado" else None
+        if d is None:
+            continue
+        contato = f.get("contato")
+        fone = pipeline_store.chave_do_telefone(contato.get("phone") if isinstance(contato, dict) else contato)
+        abordados.add(str(f.get("lead_id") or fone or f.get("id")))
+        ja_contadas.add((fone, _texto(f.get("texto"))))
+        enviadas += 1
+        meses["mensagens"][d.month - 1] += 1
+
+    # pipeline
+    reunioes = vendas = 0
+    for it in itens:
+        if it.get("origem") == "busca":
+            continue
+        passos = [(p.get("para"), do_ano(p.get("em"))) for p in it.get("historico") or []]
+        neste_ano = {para for para, d in passos if d}
+        if "Contato Enviado" in neste_ano:
+            abordados.add(str(it.get("id")))
+        reunioes += "Reunião" in neste_ano
+        if it.get("etapa") == "Fechado":
+            fechou = [d for para, d in passos if para == "Fechado"]
+            # card criado já como "Fechado" não tem a mudança no histórico: vale a data em que entrou
+            vendas += bool(fechou[-1]) if fechou else bool(do_ano(it.get("criado")))
+
+    # conversas
+    atendidas = responderam = recebidas = do_robo = 0
+    for c in conversas:
+        if c.get("contato_robo") and c.get("classificado"):
+            continue                       # do outro lado era outro robô ou propaganda
+        fone = pipeline_store.chave_do_telefone(c.get("contato"))
+        falou = atendeu = False
+        for m in c.get("mensagens") or []:
+            d = do_ano(m.get("em"))
+            if d is None:
+                continue
+            if m.get("de") == "contato":
+                falou, recebidas = True, recebidas + 1
+                dia_da_semana[d.weekday()] += 1
+                hora[d.hour] += 1
+            elif m.get("de") in ("robo", "voce"):
+                atendeu = atendeu or falou
+                if (fone, _texto(m.get("texto"))) in ja_contadas:
+                    continue               # a abordagem da fila copiada para a conversa
+                enviadas += 1
+                do_robo += m["de"] == "robo" and m.get("origem") not in ("abordagem", "whatsapp")
+            else:
+                continue
+            meses["mensagens"][d.month - 1] += 1
+        responderam += falou
+        atendidas += atendeu
+
+    n_sites = sum(1 for s in sites if do_ano(s.get("created_at")))
+    abertas = vezes = 0
+    for a in aberturas:
+        # quem abriu a prévia foi o cliente: não conta como dia de trabalho da pessoa
+        ini, fim = _quando(a.get("primeira")), _quando(a.get("ultima"))
+        if ini and fim and ini.year == ano == fim.year:
+            n = int(a.get("visitas") or 1)
+        else:
+            n = sum(1 for h in a.get("historico") or [] if (d := _quando(h)) and d.year == ano)
+        abertas, vezes = abertas + bool(n), vezes + n
+    servicos = sum(1 for v in visitas if v.get("status") == "realizada" and str(v.get("realizada_em") or "").startswith(f"{ano}-"))
+
+    serie = "mensagens" if sum(meses["mensagens"]) else "leads"
+    auge = max(range(12), key=lambda i: meses[serie][i])
+    habito = recebidas >= MINIMO_PARA_HABITO
+    r = {
+        "ano": ano, "buscas": n_buscas, "leads": leads, "cidades": len(cidades), "ramo_top": _mais_comum(ramos, nomes_r), "cidade_top": _mais_comum(cidades, nomes_c),
+        "abordados": len(abordados), "mensagens_enviadas": enviadas, "mensagens_recebidas": recebidas, "respostas_do_robo": do_robo,
+        "responderam": responderam, "conversas": atendidas, "reunioes": reunioes, "vendas": vendas,
+        "sites": n_sites, "previas_abertas": abertas, "aberturas": vezes, "servicos": servicos,
+        "dias_ativos": len(dias), "melhor_dia": DIAS[dia_da_semana.most_common(1)[0][0]] if habito else "", "melhor_hora": hora.most_common(1)[0][0] if habito else None,
+        "serie": serie, "meses": meses[serie], "mes_campeao": auge + 1 if sum(meses[serie]) else None,
+    }
+    r["vazia"] = not any(r[k] for k in ("leads", "mensagens_enviadas", "mensagens_recebidas", "abordados", "sites", "reunioes", "vendas", "servicos"))
+    r["titulo"] = _titulo(r)
+    return r
+
+
+async def do_usuario(espaco: str, uid: str, ano: int) -> Dict[str, Any]:
+    """`espaco`: a chave dos dados de trabalho do modo ativo. `uid`: a conta, dona dos sites. Os dois vêm do login, nunca do pedido."""
+    from sqlalchemy import select
+
+    from app import fila_envio, previa_abertura, robo_store, servico_local, sites_store
+    from app.database import AsyncSessionLocal, DBSearchHistory
+
+    chave = f"sistema:retrospectiva:{espaco}:{ano}"
+    agora = datetime.now(timezone.utc)
+    try:
+        g = await robo_store._sql_get(chave)
+        feito = _quando((g or {}).get("em"))
+        if g and g.get("versao") == VERSAO and feito and agora - feito < VALE_POR:
+            return g["dados"]
+    except Exception as exc:
+        print(f"Retrospectiva: sem o resultado guardado: {type(exc).__name__}")
+
+    async with AsyncSessionLocal() as s:
+        linhas = (await s.execute(select(DBSearchHistory.niche, DBSearchHistory.location, DBSearchHistory.total_leads, DBSearchHistory.timestamp)
+                                  .where(DBSearchHistory.owner_uid == espaco))).all()
+    buscas = [{"niche": n, "location": c, "total_leads": t, "timestamp": q} for n, c, t, q in linhas]
+    empresa = espaco != uid                # o modo empresa não faz site nem prévia; os da agência não entram na conta dele
+    dados = calcular(
+        ano, buscas, await pipeline_store.listar(espaco), await fila_envio.listar(espaco), await robo_store.listar_conversas(espaco, com_mensagens=True),
+        [] if empresa else await sites_store.list_sites(uid), [] if empresa else await previa_abertura.listar(uid), await servico_local.listar(espaco))
+    try:
+        await robo_store._sql_put(chave, espaco, "sistema", {"em": agora.isoformat(timespec="seconds"), "versao": VERSAO, "dados": dados})
+    except Exception as exc:
+        print(f"Retrospectiva: não guardou o resultado: {type(exc).__name__}")
+    return dados

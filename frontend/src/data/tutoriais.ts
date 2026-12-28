@@ -393,7 +393,7 @@ export const CATEGORIAS: CategoriaDeTutorial[] = [
           'A barra de baixo leva ao que mais se usa: Início, Buscar, Leads, Conversas e Menu. O Menu abre o resto das telas.',
           'Meus Leads vira uma lista de cartões, com botões grandes para Detalhes, favoritar e excluir.',
           'No Pipeline, role de lado para ver as etapas e use "Mover para" dentro do card.',
-          'Para instalar como app: no navegador do celular, use "Adicionar à tela inicial".',
+          'Para instalar como aplicativo: abra o Menu e toque em "Instalar no celular".',
         ],
       },
     ],

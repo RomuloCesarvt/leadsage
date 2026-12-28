@@ -29,6 +29,7 @@ import { useApp } from '../context/AppContext';
 import { Logo } from './Logo';
 import { ehEmpresa } from '../lib/modoDaConta';
 import { SeletorDeModo } from './SeletorDeModo';
+import { InstalarApp } from './InstalarApp';
 
 export const Sidebar: React.FC<{ isOpen: boolean; toggleSidebar: () => void }> = ({ isOpen, toggleSidebar }) => {
   const { viewState, setViewState, user } = useApp() as any;
@@ -109,6 +110,7 @@ export const Sidebar: React.FC<{ isOpen: boolean; toggleSidebar: () => void }> =
         {/* Ajuda & Conta Section */}
         <div className="space-y-1">
           <p className="px-3 mb-2 text-[10px] font-bold uppercase tracking-widest text-slate-400">Ajuda & Conta</p>
+          <InstalarApp tipo="menu" />
           <NavItem id="tutorials" icon={PlayCircle} label="Tutoriais" />
           <NavItem id="notifications" icon={Bell} label="Avisos" />
           <NavItem id="settings" icon={Settings} label="Configurações" />
