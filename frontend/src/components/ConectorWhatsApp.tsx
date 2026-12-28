@@ -111,7 +111,14 @@ function useEstadoRemoto(ativo: boolean): EstadoRemoto | null {
   useEffect(() => {
     if (!ativo) { setEstado(null); return; }
     let vivo = true;
-    const ler = async () => { try { const e = await api.whatsEstado(); if (vivo) setEstado(e); } catch { /* sem plano ou sem rede */ } };
+    // Conectando (QR, código): 4 em 4 s, para o QR aparecer logo. Já online, o estado quase não muda: 30 em 30 s basta
+    // (cada leitura é uma função na Vercel; uma tela aberta a 4 s eram 21 mil chamadas por dia).
+    let online = false, ultima = 0;
+    const ler = async () => {
+      if (online && Date.now() - ultima < 30_000) return;
+      ultima = Date.now();
+      try { const e = await api.whatsEstado(); if (vivo) { setEstado(e); online = Boolean(e.online && e.fase !== 'qr' && e.fase !== 'codigo'); } } catch { /* sem plano ou sem rede */ }
+    };
     void ler();
     const parar = sondar(ler, 4000);
     return () => { vivo = false; parar(); };

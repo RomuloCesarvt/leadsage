@@ -1,0 +1,20 @@
+// Teste da sondagem: só pergunta com a aba à vista e alguém mexendo; volta na hora quando mexem de novo.
+import assert from 'node:assert/strict';
+const ouvintes: Record<string, Array<() => void>> = {};
+(globalThis as any).window = { addEventListener: (ev: string, fn: () => void) => { (ouvintes[ev] ||= []).push(fn); } };
+(globalThis as any).document = { visibilityState: 'visible', addEventListener() {}, removeEventListener() {} };
+let agora = 1_000_000;
+Date.now = () => agora;
+const timers: Array<() => void> = [];
+(globalThis as any).setInterval = (fn: () => void) => { timers.push(fn); return timers.length; };
+(globalThis as any).clearInterval = () => {};
+const { sondar, PARADO_MS, usuarioAtivo } = await import('./sondagem');
+let chamadas = 0;
+sondar(() => { chamadas++; }, 1000);
+timers[0](); assert.equal(chamadas, 1, 'com gente mexendo, pergunta');
+agora += PARADO_MS + 1;
+assert.equal(usuarioAtivo(), false);
+timers[0](); timers[0](); assert.equal(chamadas, 1, 'tela parada: não pergunta');
+ouvintes['pointermove'][0](); assert.equal(chamadas, 2, 'mexeu depois de parado: atualiza na hora');
+timers[0](); assert.equal(chamadas, 3, 'e volta ao ritmo normal');
+console.log('sondagem: ok');

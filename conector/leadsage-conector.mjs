@@ -22,7 +22,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
-export const VERSAO = '3.0.9';
+export const VERSAO = '3.0.10';
 
 // O WhatsApp Web muda de tempos em tempos e a biblioteca quebra no envio com erros como
 // "Data passed to getter must include an id property (it's how we memoize) but got undefined".
@@ -1188,7 +1188,8 @@ export async function executar() {
         if (pronto && Date.now() - ultimaVarredura > 15 * 60 * 1000) { ultimaVarredura = Date.now(); ls.reprocessar('').catch(() => {}); }
         // sem conexão ainda: mostra o QR no celular e fica de olho num pedido de pareamento
         if (!pronto && Date.now() - ultimoPing > 15000) await empurrarEstado();
-        if (pronto && Date.now() - ultimoPing > 90000) await empurrarEstado();
+        // conectado, o sinal de vida vem das perguntas por tarefas (de 2 em 2 min no máximo); o ping só conta versão e estado, de 10 em 10 min
+        if (pronto && Date.now() - ultimoPing > 600_000) await empurrarEstado();
         // pedido de "conectar pelo número": vale em qualquer fase. Se já há outro número ligado, sai dele primeiro.
         const quer = pedidos.parear;
         // um número já conectado nunca é derrubado por um pedido de código: só o botão Desligar desconecta
