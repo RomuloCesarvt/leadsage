@@ -26,7 +26,7 @@
     "test:sessao": "npx tsx src/lib/sessao.test.ts",
     "test:regua": "npx tsx src/lib/regua.test.ts",
     "test:filtros": "npx tsx src/lib/filtrosDeLeads.test.ts && npx esbuild src/components/LessieTableView.test.tsx --bundle --platform=node --format=esm --jsx=automatic --define:import.meta.env={} --outfile=node_modules/.cache/filtros.test.mjs --log-level=error --banner:js=\"import{createRequire}from'module';const require=createRequire(import.meta.url);\" && node node_modules/.cache/filtros.test.mjs",
-    "test:f5": "npx esbuild src/App.test.tsx --bundle --platform=node --format=esm --jsx=automatic --define:import.meta.env={} --outfile=node_modules/.cache/app.test.mjs --log-level=error --banner:js=\"import{createRequire}from'module';const require=createRequire(import.meta.url);\" && node node_modules/.cache/app.test.mjs"
+    "test:f5": "npx esbuild src/App.test.tsx --bundle --platform=node --format=esm --jsx=automatic --define:import.meta.env={} --loader:.mp3=empty --outfile=node_modules/.cache/app.test.mjs --log-level=error --banner:js=\"import{createRequire}from'module';const require=createRequire(import.meta.url);\" && node node_modules/.cache/app.test.mjs"
   },
   "dependencies": {
     "axios": "^1.19.0",

@@ -1,5 +1,6 @@
-/** A arte da retrospectiva com a cara do LeadSage: o mapa, o pino, as barras com a mais alta em âmbar. Tudo desenhado em código, sem arquivos. */
+/** A arte da retrospectiva com a cara do LeadSage: o mapa, a coruja, as barras com a mais alta em âmbar. Tudo desenhado em código, sem arquivos. */
 import { resumo, type Retrospectiva } from './retrospectiva';
+import { AMBAR, AMBAR_NO_ESCURO, BICO, CORPO, MARINHO, OLHOS, PUPILAS, RAIO_OLHO, RAIO_PUPILA } from './marca';
 
 // a mesma letra da página de apresentação do LeadSage
 export const FONTES = 'https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&display=swap';
@@ -13,7 +14,6 @@ export const TEMAS: Record<Tema, Paleta> = {
   claro: { nome: 'Claro', chao: '#eef2f8', rua: '#ffffff', quadra: '#e5ebf4', agua: '#d8e2f1', luz: '37,99,235', texto: '#0f172a', suave: '#475569', realce: '#1d4ed8', painel: '#ffffff', barra: '#c3d2ee', escuro: false },
 };
 
-const PINO = 'M24 3c-9.39 0-17 7.61-17 17 0 11.9 15.2 24.1 15.85 24.62a1.85 1.85 0 0 0 2.3 0C25.8 44.1 41 31.9 41 20c0-9.39-7.61-17-17-17z';
 const sorte = (n: number) => { const s = Math.sin(n * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); };
 /** A cidade vista de cima, à noite: ruas apagadas e as avenidas acesas. `cena` pode ser quebrada: entre uma parada e outra a câmera anda. */
 export function pintarMapa(x: CanvasRenderingContext2D, w: number, h: number, cena: number, tema: Tema, t = 0) {
@@ -58,11 +58,13 @@ export function pintarMapa(x: CanvasRenderingContext2D, w: number, h: number, ce
   }
 }
 
-/** O pino com as três barras, igual ao logo. */
-function pino(x: CanvasRenderingContext2D, px: number, py: number, tam: number, corpo: string, barra: string) {
-  x.save(); x.translate(px, py); x.scale(tam / 48, tam / 48);
-  x.fillStyle = corpo; x.fill(new Path2D(PINO));
-  ([[15.4, 23, 7, barra], [21.6, 18.6, 11.4, barra], [27.8, 13.6, 16.4, '#f59e0b']] as const).forEach(([a, b, c, cor]) => { x.fillStyle = cor; x.beginPath(); x.roundRect(a, b, 4.8, c, 1.3); x.fill(); });
+/** A coruja da marca. */
+function coruja(x: CanvasRenderingContext2D, px: number, py: number, tam: number, corpo: string, olho: string, bico: string) {
+  const bola = (cor: string, r: number) => ([a, b]: readonly [number, number]) => { x.fillStyle = cor; x.beginPath(); x.arc(a, b, r, 0, 7); x.fill(); };
+  x.save(); x.translate(px, py); x.scale(tam / 90, tam / 90); x.translate(-5, -8);
+  x.fillStyle = corpo; x.fill(new Path2D(CORPO));
+  OLHOS.forEach(bola(olho, RAIO_OLHO)); PUPILAS.forEach(bola(corpo, RAIO_PUPILA));
+  x.fillStyle = bico; x.fill(new Path2D(BICO));
   x.restore();
 }
 
@@ -87,7 +89,7 @@ export async function cardDaRetrospectiva(r: Retrospectiva, nome: string, tema: 
     }
     x.fillText(s, px, y);
   };
-  pino(x, 62, 74, 92, p.escuro ? '#3b82f6' : '#1d4ed8', p.escuro ? p.chao : '#ffffff');
+  coruja(x, 62, 74, 92, p.escuro ? '#ffffff' : MARINHO, p.escuro ? p.chao : '#ffffff', p.escuro ? AMBAR_NO_ESCURO : AMBAR);
   txt('LeadSage', 160, 138, 50); txt(`Meu ano de ${r.ano}`, W - 80, 136, 40, { peso: 700, dir: true, larg: 420 });
   if (nome) txt(nome, 80, 290, 46, { peso: 700, c: p.suave });
   txt(r.titulo.nome, 80, nome ? 380 : 340, 82);
