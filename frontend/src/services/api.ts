@@ -668,7 +668,7 @@ export const api = {
     try {
       return await fetchWithToken('/plan');
     } catch {
-      return { plan_id: 'previa', nome: 'Prévia Gratuita', credits: 5, sites: 1,
+      return { plan_id: 'previa', nome: 'Prévia Gratuita', credits: 10, sites: 1,
                paises: ['BR'], recursos: [], admin: false };
     }
   },

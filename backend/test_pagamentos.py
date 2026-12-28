@@ -77,7 +77,7 @@ def test_precos_batem_com_a_tela_de_assinatura():
     """Os valores vieram da tela; se mudarem, a venda passa a cobrar
     diferente do que esta anunciado."""
     esperado = {
-        "previa": (0, 5), "start": (6700, 150),
+        "previa": (0, 10), "start": (6700, 150),
         "pro": (9700, 500), "agencia": (19700, 3000),
     }
     for plano in PLANS:
@@ -92,7 +92,7 @@ def test_razao_de_leads_por_site_fica_numa_faixa_sensata():
     existe para pegar erro de digitacao, nao para forcar uniformidade."""
     for plano in PLANS:
         if plano["id"] == "previa":
-            continue   # 5 leads / 1 site e uma amostra, nao a proporcao comercial
+            continue   # 10 leads / 1 site e uma amostra, nao a proporcao comercial
         razao = plano["credits"] / plano["sites"]
         assert 9 <= razao <= 16.5, f"{plano['id']}: {razao:.1f} leads por site"
 
@@ -391,7 +391,7 @@ HTML_MIN = "<!DOCTYPE html><html><body>x</body></html>"
 def test_previa_e_o_plano_de_quem_nunca_comprou(client):
     plano = client.get("/api/plan").json()
     assert plano["plan_id"] == "previa"
-    assert plano["credits"] == 5 and plano["sites"] == 1
+    assert plano["credits"] == 10 and plano["sites"] == 1
     assert plano["recursos"] == []
 
 
