@@ -12,7 +12,7 @@ from app import desempenho, pipeline_store
 
 BRASILIA = timezone(timedelta(hours=-3))
 VALE_POR = timedelta(hours=6)            # ler todas as conversas pesa: o resultado fica guardado por algumas horas
-VERSAO = 1                               # mudou a conta? sobe aqui e o resultado guardado é refeito
+VERSAO = 2                               # mudou a conta? sobe aqui e o resultado guardado é refeito
 MINIMO_PARA_HABITO = 10                  # com menos respostas que isto, "o melhor horário" seria acaso
 DIAS = ("segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo")
 
@@ -37,6 +37,10 @@ def _texto(t: Any) -> str:
 
 def _mais_comum(contagem: Counter, nomes: Dict[str, Counter]) -> str:
     return nomes[contagem.most_common(1)[0][0]].most_common(1)[0][0] if contagem else ""
+
+
+def _ranking(contagem: Counter, nomes: Dict[str, Counter]) -> List[Dict[str, Any]]:
+    return [{"nome": nomes[k].most_common(1)[0][0], "total": n} for k, n in contagem.most_common(5)]
 
 
 def _titulo(r: Dict[str, Any]) -> Dict[str, str]:
@@ -114,7 +118,7 @@ def calcular(ano: int, buscas: List[Dict[str, Any]], itens: List[Dict[str, Any]]
             vendas += bool(fechou[-1]) if fechou else bool(do_ano(it.get("criado")))
 
     # conversas
-    atendidas = responderam = recebidas = do_robo = 0
+    atendidas = responderam = recebidas = do_robo = fora = 0
     for c in conversas:
         if c.get("contato_robo") and c.get("classificado"):
             continue                       # do outro lado era outro robô ou propaganda
@@ -128,6 +132,7 @@ def calcular(ano: int, buscas: List[Dict[str, Any]], itens: List[Dict[str, Any]]
                 falou, recebidas = True, recebidas + 1
                 dia_da_semana[d.weekday()] += 1
                 hora[d.hour] += 1
+                fora += d.weekday() > 4 or not 8 <= d.hour < 18      # comercial: segunda a sexta, das 8h às 18h
             elif m.get("de") in ("robo", "voce"):
                 atendeu = atendeu or falou
                 if (fone, _texto(m.get("texto"))) in ja_contadas:
@@ -157,10 +162,12 @@ def calcular(ano: int, buscas: List[Dict[str, Any]], itens: List[Dict[str, Any]]
     habito = recebidas >= MINIMO_PARA_HABITO
     r = {
         "ano": ano, "buscas": n_buscas, "leads": leads, "cidades": len(cidades), "ramo_top": _mais_comum(ramos, nomes_r), "cidade_top": _mais_comum(cidades, nomes_c),
+        "top_ramos": _ranking(ramos, nomes_r), "top_cidades": _ranking(cidades, nomes_c),
         "abordados": len(abordados), "mensagens_enviadas": enviadas, "mensagens_recebidas": recebidas, "respostas_do_robo": do_robo,
         "responderam": responderam, "conversas": atendidas, "reunioes": reunioes, "vendas": vendas,
         "sites": n_sites, "previas_abertas": abertas, "aberturas": vezes, "servicos": servicos,
         "dias_ativos": len(dias), "melhor_dia": DIAS[dia_da_semana.most_common(1)[0][0]] if habito else "", "melhor_hora": hora.most_common(1)[0][0] if habito else None,
+        "horas": [hora[h] for h in range(24)] if habito else [], "fora_do_horario": round(100 * fora / recebidas) if habito else None,
         "serie": serie, "meses": meses[serie], "mes_campeao": auge + 1 if sum(meses[serie]) else None,
     }
     r["vazia"] = not any(r[k] for k in ("leads", "mensagens_enviadas", "mensagens_recebidas", "abordados", "sites", "reunioes", "vendas", "servicos"))

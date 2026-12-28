@@ -33,6 +33,7 @@ def test_buscas_do_ano_com_o_ramo_e_a_cidade_que_mais_apareceram():
     r = conta(buscas=[busca(20), busca(30, ramo="dentista"), busca(40, ramo="Padarias", cidade="Bauru - SP"), busca(99, em="2025-07-01T12:00:00")])
     assert (r["buscas"], r["leads"], r["cidades"]) == (3, 90, 2)
     assert r["ramo_top"].lower().startswith("dentista") and r["cidade_top"] == "Botucatu - SP"
+    assert [c["total"] for c in r["top_cidades"]] == [50, 40] and [c["total"] for c in r["top_ramos"]] == [50, 40]
     assert r["mes_campeao"] == 5 and r["serie"] == "leads" and not r["vazia"]
 
 
@@ -76,7 +77,13 @@ def test_previas_abertas_de_um_ano_para_o_outro():
 def test_melhor_horario_so_com_respostas_suficientes():
     assert conta(conversas=[{"contato": "1", "mensagens": [msg("contato")] * 9}])["melhor_dia"] == ""
     r = conta(conversas=[{"contato": "1", "mensagens": [msg("contato")] * 10}])
-    assert (r["melhor_dia"], r["melhor_hora"]) == ("terça", 11)
+    assert (r["melhor_dia"], r["melhor_hora"]) == ("terça", 11) and r["horas"][11] == 10 and r["fora_do_horario"] == 0
+
+
+def test_fora_do_horario_comercial_no_relogio_de_brasilia():
+    noite, sabado = "2026-05-12T23:30:00+00:00", "2026-05-16T14:00:00+00:00"       # terça 20h30 e sábado 11h
+    r = conta(conversas=[{"contato": "1", "mensagens": [msg("contato")] * 5 + [msg("contato", em=noite)] * 3 + [msg("contato", em=sabado)] * 2}])
+    assert r["fora_do_horario"] == 50 and sum(r["horas"]) == 10
 
 
 def test_dado_estranho_nao_derruba():

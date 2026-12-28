@@ -20,7 +20,7 @@ export const CartaoRetrospectiva: React.FC<{ hoje?: Date }> = ({ hoje }) => {
         <span className="w-12 h-12 shrink-0 rounded-full bg-amber-400 text-slate-950 grid place-items-center"><Play className="w-5 h-5 fill-current ml-0.5" /></span>
         <span className="relative min-w-0">
           <span className="block text-xl md:text-2xl font-extrabold leading-tight">Sua retrospectiva {ano} chegou</span>
-          <span className="block text-sm text-slate-300 mt-0.5">Clientes, conversas e negócios do seu ano.</span>
+          <span className="block text-sm text-slate-300 mt-0.5">Clientes, conversas e negócios do seu ano. Com música.</span>
         </span>
       </button>
       {aberta && <Suspense fallback={null}><Retrospectiva ano={ano} fechar={() => setAberta(false)} /></Suspense>}

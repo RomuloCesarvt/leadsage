@@ -118,11 +118,19 @@
 }
 
 /* Retrospectiva do ano */
-@keyframes retro-sobe { from { opacity: 0; transform: translateY(28px); } to { opacity: 1; transform: none; } }
+@keyframes retro-sobe { from { opacity: 0; transform: translateY(26px); filter: blur(10px); } to { opacity: 1; transform: none; filter: none; } }
 @keyframes retro-enche { from { width: 0; } to { width: 100%; } }
-.retro-entra > * { animation: retro-sobe .6s cubic-bezier(.16, 1, .3, 1) both; }
-.retro-entra > :nth-child(2) { animation-delay: .08s; }
-.retro-entra > :nth-child(3) { animation-delay: .16s; }
-.retro-entra > :nth-child(n+4) { animation-delay: .28s; }
+@keyframes retro-abre { from { clip-path: inset(-20px 100% -20px 0); } to { clip-path: inset(-20px -20px -20px 0); } }
+@keyframes retro-cresce { from { transform: scaleY(0); } to { transform: none; } }
+.retro-entra > * { animation: retro-sobe .8s cubic-bezier(.16, 1, .3, 1) both; }
+.retro-entra > :nth-child(2) { animation-delay: .1s; }
+.retro-entra > :nth-child(3) { animation-delay: .22s; }
+.retro-entra > :nth-child(n+4) { animation-delay: .36s; }
+.retro-linha { animation: retro-sobe .7s cubic-bezier(.16, 1, .3, 1) both; }
+.retro-feixe { animation: retro-abre 1.1s cubic-bezier(.16, 1, .3, 1) both; }
+.retro-coluna { transform-origin: bottom; animation: retro-cresce .9s cubic-bezier(.16, 1, .3, 1) both; }
 .retro-barra { animation: retro-enche linear both; }
-@media (prefers-reduced-motion: reduce) { .retro-entra > *, .retro-barra { animation: none; } }
+.retro-brilho { text-shadow: 0 0 42px rgba(86, 178, 255, .55); }
+.retro-sem-barra { scrollbar-width: none; }
+.retro-sem-barra::-webkit-scrollbar { display: none; }
+@media (prefers-reduced-motion: reduce) { .retro-entra > *, .retro-linha, .retro-feixe, .retro-coluna, .retro-barra { animation: none; } }
