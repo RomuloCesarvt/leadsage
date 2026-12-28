@@ -1,8 +1,8 @@
-import React, { useState, useMemo, useRef, useEffect } from 'react';
+import React, { Suspense, lazy, useState, useMemo, useRef, useEffect } from 'react';
 import { SeletorDeLeadSolto } from './SeletorDeLead';
 import {
   ArrowLeft, Monitor, Smartphone, Save, Code, Download, Upload,
-  Plus, Trash2, Check, AlertCircle, Sparkles,
+  Plus, Trash2, Check, AlertCircle, Sparkles, Shapes
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { api } from '../services/api';
@@ -21,6 +21,8 @@ import { aplicarCopia } from '../templates/sites/variedade';
 import { ConteudoDoSite } from './ConteudoDoSite';
 import { useCelular } from '../lib/useCelular';
 import type { DestinoFoto, FotoBanco } from './BancoImagens';
+
+const JanelaDeLogos = lazy(() => import('./CriadorDeLogos').then(m => ({ default: m.JanelaDeLogos })));
 
 /**
  * Construtor visual de sites.
@@ -120,6 +122,7 @@ export const SiteBuilder: React.FC = () => {
   // A logo original fica guardada para "manter o fundo" sem pedir o arquivo de novo.
   const arquivoLogo = useRef<File | null>(null);
   const [fundoRemovido, setFundoRemovido] = useState(false);
+  const [criarLogo, setCriarLogo] = useState(false);
   const manterFundoDaLogo = async () => {
     if (!arquivoLogo.current) return;
     const r = await prepararLogo(arquivoLogo.current, { tetoBytes: TETO_LOGO, removerFundo: false });
@@ -660,6 +663,8 @@ export const SiteBuilder: React.FC = () => {
                 >
                   <Upload className="w-3.5 h-3.5" /> {dados.logo ? 'Trocar' : 'Enviar logo'}
                 </button>
+                {!dados.logo && <button type="button" onClick={() => setCriarLogo(true)} className="px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center gap-1.5"><Shapes className="w-3.5 h-3.5" /> Criar logo</button>}
+                {criarLogo && <Suspense fallback={null}><JanelaDeLogos nome={dados.empresa} ramo={dados.categoria} rotuloUsar="Usar neste site" fechar={() => setCriarLogo(false)} aoUsar={uri => { arquivoLogo.current = null; setFundoRemovido(false); alterar('logo', uri); setCriarLogo(false); }} /></Suspense>}
                 {dados.logo && (
                   <button onClick={() => alterar('logo', undefined)} className="p-2 text-slate-400 hover:text-red-600" title="Remover logo">
                     <Trash2 className="w-4 h-4" />

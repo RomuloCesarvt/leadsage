@@ -23,6 +23,7 @@ export const Header: React.FC<{ toggleSidebar: () => void }> = ({ toggleSidebar 
       case 'contracts': return 'Contratos';
       case 'calculator': return 'Precificador';
       case 'create-site': return 'Construtor de Sites';
+      case 'create-logo': return 'Criar Logo';
       case 'my-sites': return 'Meus Projetos (Sites)';
       case 'tutorials': return 'Tutoriais';
       case 'notifications': return 'Avisos';

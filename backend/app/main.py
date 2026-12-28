@@ -467,6 +467,27 @@ async def gerar_texto_do_site(req: SiteCopyRequest, user: dict = Depends(usuario
     return copia
 
 
+class LogoRequest(BaseModel):
+    nome: str = Field(default="", max_length=120)
+    ramo: str = Field(default="", max_length=120)
+    estilo: str = Field(default="", max_length=30)
+    descricao: str = Field(default="", max_length=600)
+
+
+@app.post("/api/logos/ideias")
+async def ideias_de_logo(req: LogoRequest, user: dict = Depends(usuario_do_espaco)):
+    """Conceitos de logo (símbolo, letra e cores). O desenho é feito na tela; sem IA, ela usa os símbolos do ramo."""
+    from app import logos_ia
+
+    await exigir_recurso(user, "ia_abordagem", "O criador de logos")
+    if not req.nome.strip():
+        raise HTTPException(status_code=400, detail="Informe o nome do negócio.")
+    try:
+        return {"ideias": await asyncio.to_thread(logos_ia.criar, req.nome, req.ramo, req.estilo, req.descricao, settings.GEMINI_API_KEY)}
+    except AIIndisponivel as e:
+        raise HTTPException(status_code=503, detail=str(e))
+
+
 @app.post("/api/generate-document", response_model=DocumentAIResponse)
 async def gerar_documento_com_ia(
     req: DocumentAIRequest,

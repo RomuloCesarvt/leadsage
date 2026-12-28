@@ -13,7 +13,7 @@ export const modoDaConta = (user?: Pick<UserProfile, 'modo'> | null): ModoDaCont
 export const ehEmpresa = (user?: Pick<UserProfile, 'modo'> | null): boolean => modoDaConta(user) === 'empresa';
 
 /** Telas que só fazem sentido para agência: o modo empresa não vende site. */
-export const TELAS_SO_DA_AGENCIA = ['create-site', 'my-sites', 'calculator'] as const;
+export const TELAS_SO_DA_AGENCIA = ['create-site', 'create-logo', 'my-sites', 'calculator'] as const;
 export const telaVale = (tela: string, user?: Pick<UserProfile, 'modo'> | null): boolean =>
   !(ehEmpresa(user) && (TELAS_SO_DA_AGENCIA as readonly string[]).includes(tela));
 

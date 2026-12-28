@@ -224,6 +224,11 @@ export const api = {
     });
   },
 
+  /** Conceitos de logo (símbolo, letra e cores); o desenho é feito na tela. */
+  async ideiasDeLogo(req: { nome: string; ramo?: string; estilo?: string; descricao?: string }): Promise<{ ideias: import('../lib/logos').Ideia[] }> {
+    return await fetchWithToken('/logos/ideias', { method: 'POST', body: JSON.stringify(req) });
+  },
+
   /** Proposta ou contrato redigido para aquele lead, nao um modelo preenchido. */
   async generateDocument(req: DocumentAIRequest): Promise<DocumentAIResponse> {
     return await fetchWithToken('/generate-document', {

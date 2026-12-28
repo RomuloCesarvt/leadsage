@@ -23,7 +23,7 @@ import {
   ListChecks,
   MessagesSquare,
   CalendarCheck,
-  Sparkles
+  Sparkles, Shapes
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { Logo } from './Logo';
@@ -103,6 +103,7 @@ export const Sidebar: React.FC<{ isOpen: boolean; toggleSidebar: () => void }> =
         <div className="space-y-1">
           <p className="px-3 mb-2 text-[10px] font-bold uppercase tracking-widest text-slate-400">Construtor</p>
           <NavItem id="create-site" icon={Globe} label="Criar Site" />
+          <NavItem id="create-logo" icon={Shapes} label="Criar Logo" />
           <NavItem id="my-sites" icon={LayoutTemplate} label="Meus Sites" />
         </div>
         )}

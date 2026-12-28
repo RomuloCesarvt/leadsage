@@ -1,7 +1,7 @@
 import { AdminScreen } from './components/AdminScreen';
 import { ehEmpresa, telaVale } from './lib/modoDaConta';
 import { VisitasScreen } from './components/screens/VisitasScreen';
-import React, { useState } from 'react';
+import React, { Suspense, lazy, useState } from 'react';
 import { AppProvider, useApp } from './context/AppContext';
 import { Sidebar } from './components/Sidebar';
 import { Header } from './components/Header';
@@ -25,6 +25,7 @@ import { FilaScreen } from './components/screens/FilaScreen';
 import { PipelineScreen } from './components/screens/PipelineScreen';
 import { ProposalsScreen } from './components/screens/ProposalsScreen';
 
+const LogosScreen = lazy(() => import('./components/CriadorDeLogos').then(m => ({ default: m.LogosScreen })));
 import { DashboardScreen } from './components/screens/DashboardScreen';
 import { AIOutreachScreen } from './components/screens/AIOutreachScreen';
 import { RoboScreen } from './components/screens/RoboScreen';
@@ -96,6 +97,7 @@ const MainApp: React.FC = () => {
 
           {/* Construtor */}
           {viewState === 'create-site' && telaVale('create-site', user) && <SiteBuilder />}
+          {viewState === 'create-logo' && telaVale('create-logo', user) && <Suspense fallback={null}><LogosScreen /></Suspense>}
           {viewState === 'my-sites' && telaVale('my-sites', user) && <MySitesScreen />}
 
           {/* Ajuda e Conta */}

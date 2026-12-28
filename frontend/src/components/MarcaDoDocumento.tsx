@@ -1,10 +1,12 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Image as ImageIcon, Check, AlertCircle, Save, Upload, X } from 'lucide-react';
+import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
+import { Image as ImageIcon, Check, AlertCircle, Save, Upload, X, Shapes } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { api } from '../services/api';
 import { prepararImagem, recortarMargens } from '../lib/imagem';
 import { acharTheme } from '../templates/docs/themes';
 import type { MarcaDocumento } from '../templates/docs/base';
+
+const JanelaDeLogos = lazy(() => import('./CriadorDeLogos').then(m => ({ default: m.JanelaDeLogos })));
 
 /**
  * Identidade visual que sai nas propostas e nos contratos: logo, nome, cores e contato.
@@ -48,6 +50,7 @@ export const MarcaDoDocumento: React.FC<{ aoSalvar?: () => void }> = ({ aoSalvar
   const { user, setUser } = useApp() as any;
   const [empresa, setEmpresa] = useState('');
   const [logo, setLogo] = useState('');
+  const [criarLogo, setCriarLogo] = useState(false);
   const [primaria, setPrimaria] = useState('#2563eb');
   const [destaque, setDestaque] = useState('#f59e0b');
   const [contato, setContato] = useState('');
@@ -136,6 +139,8 @@ export const MarcaDoDocumento: React.FC<{ aoSalvar?: () => void }> = ({ aoSalvar
                 <Upload className="w-4 h-4" /> {logo ? 'Trocar logo' : 'Enviar logo'}
                 <input type="file" accept="image/*" className="hidden" onChange={e => { enviarLogo(e.target.files?.[0]); e.target.value = ''; }} />
               </label>
+              {!logo && <button type="button" onClick={() => setCriarLogo(true)} className="ml-2 inline-flex items-center gap-2 min-h-11 px-4 bg-blue-600 hover:bg-blue-700 rounded-xl text-sm font-bold text-white"><Shapes className="w-4 h-4" /> Criar logo</button>}
+              {criarLogo && <Suspense fallback={null}><JanelaDeLogos nome={empresa} formato="png" rotuloUsar="Usar na minha marca" fechar={() => setCriarLogo(false)} aoUsar={(uri, l) => { setLogo(uri); setPrimaria(l.cor); mudou(); setCriarLogo(false); }} /></Suspense>}
               {logo && <button type="button" onClick={() => { setLogo(''); mudou(); }} className="ml-2 min-h-11 px-2 text-sm font-semibold text-slate-500"><X className="w-4 h-4 inline" /> Tirar</button>}
               <p className="text-xs text-slate-500 mt-1.5">PNG ou JPG, de preferência com fundo transparente. Sem logo, usamos as iniciais.</p>
             </div>
