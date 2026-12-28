@@ -31,9 +31,9 @@ def test_conta_vazia():
 
 def test_buscas_do_ano_com_o_ramo_e_a_cidade_que_mais_apareceram():
     r = conta(buscas=[busca(20), busca(30, ramo="dentista"), busca(40, ramo="Padarias", cidade="Bauru - SP"), busca(99, em="2025-07-01T12:00:00")])
-    assert (r["buscas"], r["leads"], r["cidades"]) == (3, 90, 2)
-    assert r["ramo_top"].lower().startswith("dentista") and r["cidade_top"] == "Botucatu - SP"
-    assert [c["total"] for c in r["top_cidades"]] == [50, 40] and [c["total"] for c in r["top_ramos"]] == [50, 40]
+    assert (r["buscas"], r["leads"], r["cidades"]) == (3, 70, 2)
+    assert r["ramo_top"] == "Padarias" and r["cidade_top"] == "Bauru - SP"
+    assert [c["total"] for c in r["top_cidades"]] == [40, 30] and [c["total"] for c in r["top_ramos"]] == [40, 30]
     assert r["mes_campeao"] == 5 and r["serie"] == "leads" and not r["vazia"]
 
 
@@ -56,7 +56,7 @@ def test_abordagem_da_fila_copiada_para_a_conversa_conta_uma_vez():
 def test_conversa_sem_resposta_nossa_e_robo_do_outro_lado_nao_sao_atendidas():
     r = conta(conversas=[{"contato": "1", "mensagens": [msg("robo"), msg("contato")]},
                          {"contato": "2", "contato_robo": True, "classificado": True, "mensagens": [msg("contato"), msg("robo")]}])
-    assert r["conversas"] == 0 and r["responderam"] == 1
+    assert r["conversas"] == 0 and r["responderam"] == 0
 
 
 def test_reunioes_e_vendas_so_do_ano_e_venda_desfeita_nao_conta():
@@ -65,6 +65,28 @@ def test_reunioes_e_vendas_so_do_ano_e_venda_desfeita_nao_conta():
     r = conta(itens=[item("a", "Fechado", ("Reunião", D), ("Fechado", D)), item("b", "Fechado", ("Fechado", "2025-03-01T12:00:00+00:00")),
                      item("c", "Perdido", ("Reunião", D), ("Fechado", D), ("Perdido", D)), item("d", "Fechado", criado=D)])
     assert r["reunioes"] == 2 and r["vendas"] == 2
+
+
+def test_reuniao_segue_o_pipeline_mesmo_sem_historico():
+    def item(i, etapa, *passos, **k):
+        return {"id": i, "etapa": etapa, "origem": "salvo", "criado": D, "historico": [{"para": p, "em": D} for p in passos], **k}
+    r = conta(itens=[item("a", "Reunião"), item("b", "Reunião", "Contato Enviado", "Reunião"), item("c", "Reunião", criado="2025-05-01T12:00:00+00:00"),
+                     item("d", "Contato Enviado", "Reunião", "Contato Enviado"), item("e", "Proposta"), item("f", "Proposta", "Reunião", "Proposta")])
+    assert r["reunioes"] == 3              # a, b, f: "d" voltou atrás e "c" é do ano passado
+
+
+def test_site_refeito_e_busca_repetida_contam_uma_vez():
+    r = conta(sites=[{"id": 1, "lead_id": "L1", "created_at": D}, {"id": 2, "lead_id": "L1", "created_at": D}, {"id": 3, "lead_id": "L2", "created_at": D}],
+              buscas=[busca(60, cidade="Itu, SP, Brazil"), busca(100, cidade="Itu, SP, Brasil"), busca(20, cidade="Itu, SP")])
+    assert (r["sites"], r["leads"], r["buscas"], r["cidades"], r["cidade_top"]) == (2, 100, 3, 1, "Itu, SP")
+
+
+def test_responderam_e_parte_dos_abordados():
+    itens = [{"id": "L1", "etapa": "Respondeu", "origem": "salvo", "criado": D, "historico": []}, {"id": "L2", "etapa": "Contato Enviado", "origem": "salvo", "criado": D},
+             {"id": "L3", "etapa": "Respondeu", "origem": "inbound_whatsapp", "criado": D}]
+    r = conta(itens=itens, conversas=[{"contato": "1", "lead_id": "L3", "mensagens": [msg("contato"), msg("voce")]},
+                                      {"contato": "2", "origem_chat": True, "mensagens": [msg("contato"), msg("voce")]}])
+    assert (r["abordados"], r["responderam"], r["conversas"]) == (2, 1, 1)
 
 
 def test_previas_abertas_de_um_ano_para_o_outro():

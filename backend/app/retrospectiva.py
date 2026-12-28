@@ -12,8 +12,11 @@ from app import desempenho, pipeline_store
 
 BRASILIA = timezone(timedelta(hours=-3))
 VALE_POR = timedelta(hours=6)            # ler todas as conversas pesa: o resultado fica guardado por algumas horas
-VERSAO = 2                               # mudou a conta? sobe aqui e o resultado guardado é refeito
+VERSAO = 3                               # mudou a conta? sobe aqui e o resultado guardado é refeito
 MINIMO_PARA_HABITO = 10                  # com menos respostas que isto, "o melhor horário" seria acaso
+JA_ABORDADO = ("Contato Enviado", "Respondeu", "Qualificado", "Reunião", "Proposta", "Fechado", "Perdido")
+JA_RESPONDEU = ("Respondeu", "Qualificado", "Reunião", "Proposta", "Fechado")
+JA_REUNIU = ("Reunião", "Proposta", "Fechado", "Perdido")     # onde um card pode estar depois de uma reunião de verdade
 DIAS = ("segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo")
 
 
@@ -33,6 +36,11 @@ def _quando(iso: Any) -> Optional[datetime]:
 
 def _texto(t: Any) -> str:
     return re.sub(r"\s+", " ", str(t or "")).strip().lower()[:200]
+
+
+def _cidade(nome: Any) -> str:
+    """"Botucatu, SP, Brazil" vira "Botucatu, SP"."""
+    return re.sub(r"\s*[,-]\s*(?:brazil|brasil)\s*$", "", str(nome or "").strip(), flags=re.I)
 
 
 def _mais_comum(contagem: Counter, nomes: Dict[str, Counter]) -> str:
@@ -70,8 +78,9 @@ def calcular(ano: int, buscas: List[Dict[str, Any]], itens: List[Dict[str, Any]]
         dias.add(d.date())
         return d
 
-    # buscas
+    # buscas. A mesma busca repetida traz os mesmos negócios: por ramo e cidade vale a maior, não a soma
     n_buscas = leads = 0
+    maior_busca: Dict[Any, int] = {}
     ramos, cidades = Counter(), Counter()
     nomes_r: Dict[str, Counter] = {}
     nomes_c: Dict[str, Counter] = {}
@@ -79,18 +88,21 @@ def calcular(ano: int, buscas: List[Dict[str, Any]], itens: List[Dict[str, Any]]
         d = do_ano(b.get("timestamp"))
         if d is None:
             continue
-        total = int(b.get("total_leads") or 0)
+        par = (desempenho.chave_do_segmento(str(b.get("niche") or "")), desempenho.chave_do_segmento(_cidade(b.get("location"))))
+        total = max(0, int(b.get("total_leads") or 0) - maior_busca.get(par, 0))        # só o que esta busca trouxe a mais
+        maior_busca[par] = maior_busca.get(par, 0) + total
         n_buscas, leads = n_buscas + 1, leads + total
         meses["leads"][d.month - 1] += total
-        for bruto, conta, nomes in ((b.get("niche"), ramos, nomes_r), (b.get("location"), cidades, nomes_c)):
+        for bruto, conta, nomes in ((b.get("niche"), ramos, nomes_r), (_cidade(b.get("location")), cidades, nomes_c)):
             nome = str(bruto or "").strip()
             if nome:
                 chave = desempenho.chave_do_segmento(nome)
-                conta[chave] += max(total, 1)
+                conta[chave] += total
                 nomes.setdefault(chave, Counter())[nome] += 1
 
     # abordagens da fila: quem não respondeu só existe aqui, porque a conversa nasce na resposta
     abordados, ja_contadas, enviadas = set(), set(), 0
+    lead_do_fone: Dict[str, str] = {}      # a conversa pode vir sem o lead ligado: o telefone resolve
     for f in fila:
         d = do_ano(f.get("enviado_em")) if f.get("status") == "enviado" else None
         if d is None:
@@ -98,30 +110,48 @@ def calcular(ano: int, buscas: List[Dict[str, Any]], itens: List[Dict[str, Any]]
         contato = f.get("contato")
         fone = pipeline_store.chave_do_telefone(contato.get("phone") if isinstance(contato, dict) else contato)
         abordados.add(str(f.get("lead_id") or fone or f.get("id")))
+        if fone and f.get("lead_id"):
+            lead_do_fone[fone] = str(f["lead_id"])
         ja_contadas.add((fone, _texto(f.get("texto"))))
         enviadas += 1
         meses["mensagens"][d.month - 1] += 1
 
-    # pipeline
-    reunioes = vendas = 0
+    # pipeline. Vale a ETAPA em que o card está: muito card já entra pronto na etapa e não tem a mudança no histórico, e o que só
+    # passou por "Reunião" e voltou não foi reunião
+    com_reuniao, vendas = set(), 0
+    responderam = set()
+    conversa_do_lead = {str(c.get("lead_id")): c for c in conversas if c.get("lead_id")}
+
+    def entrou(it: Dict[str, Any], etapa: str) -> Optional[datetime]:
+        quando = [p.get("em") for p in it.get("historico") or [] if p.get("para") == etapa]
+        return do_ano(quando[-1] if quando else it.get("criado") or it.get("atualizado"))
+
     for it in itens:
         if it.get("origem") == "busca":
             continue
-        passos = [(p.get("para"), do_ano(p.get("em"))) for p in it.get("historico") or []]
-        neste_ano = {para for para, d in passos if d}
-        if "Contato Enviado" in neste_ano:
-            abordados.add(str(it.get("id")))
-        reunioes += "Reunião" in neste_ano
-        if it.get("etapa") == "Fechado":
-            fechou = [d for para, d in passos if para == "Fechado"]
-            # card criado já como "Fechado" não tem a mudança no histórico: vale a data em que entrou
-            vendas += bool(fechou[-1]) if fechou else bool(do_ano(it.get("criado")))
+        lid, etapa = str(it.get("id")), it.get("etapa") or "Novo Lead"
+        passou = {p.get("para") for p in it.get("historico") or []}
+        for p in it.get("historico") or []:
+            do_ano(p.get("em"))
+        chamado = etapa in JA_ABORDADO and (etapa != "Perdido" or "Contato Enviado" in passou or lid in conversa_do_lead)
+        # "inbound": quem escreveu primeiro foi o cliente
+        if chamado and not str(it.get("origem") or "").startswith("inbound") and entrou(it, "Contato Enviado"):
+            abordados.add(lid)
+        if etapa in JA_RESPONDEU and entrou(it, "Respondeu"):
+            responderam.add(lid)
+        combinou = it.get("reuniao_em") or ((conversa_do_lead.get(lid) or {}).get("sdr") or {}).get("reuniao")
+        if (etapa == "Reunião" or (etapa in JA_REUNIU and (combinou or "Reunião" in passou))) and entrou(it, "Reunião"):
+            com_reuniao.add(lid)
+        if etapa == "Fechado" and entrou(it, "Fechado"):
+            vendas += 1
 
     # conversas
-    atendidas = responderam = recebidas = do_robo = fora = 0
+    atendidas = recebidas = do_robo = fora = 0
     for c in conversas:
         if c.get("contato_robo") and c.get("classificado"):
             continue                       # do outro lado era outro robô ou propaganda
+        if c.get("origem_chat") and not c.get("lead_id") and not c.get("robo_ativo"):
+            continue                       # chat pessoal só aberto pela extensão: não é cliente
         fone = pipeline_store.chave_do_telefone(c.get("contato"))
         falou = atendeu = False
         for m in c.get("mensagens") or []:
@@ -142,10 +172,12 @@ def calcular(ano: int, buscas: List[Dict[str, Any]], itens: List[Dict[str, Any]]
             else:
                 continue
             meses["mensagens"][d.month - 1] += 1
-        responderam += falou
+        if falou:
+            responderam.add(str(c.get("lead_id") or lead_do_fone.get(fone) or fone))
         atendidas += atendeu
 
-    n_sites = sum(1 for s in sites if do_ano(s.get("created_at")))
+    # o site refeito para o mesmo cliente conta uma vez
+    n_sites = len({str(s.get("lead_id") or s.get("id") or n) for n, s in enumerate(sites) if do_ano(s.get("created_at"))})
     abertas = vezes = 0
     for a in aberturas:
         # quem abriu a prévia foi o cliente: não conta como dia de trabalho da pessoa
@@ -164,7 +196,7 @@ def calcular(ano: int, buscas: List[Dict[str, Any]], itens: List[Dict[str, Any]]
         "ano": ano, "buscas": n_buscas, "leads": leads, "cidades": len(cidades), "ramo_top": _mais_comum(ramos, nomes_r), "cidade_top": _mais_comum(cidades, nomes_c),
         "top_ramos": _ranking(ramos, nomes_r), "top_cidades": _ranking(cidades, nomes_c),
         "abordados": len(abordados), "mensagens_enviadas": enviadas, "mensagens_recebidas": recebidas, "respostas_do_robo": do_robo,
-        "responderam": responderam, "conversas": atendidas, "reunioes": reunioes, "vendas": vendas,
+        "responderam": len(responderam & abordados), "conversas": atendidas, "reunioes": len(com_reuniao), "vendas": vendas,
         "sites": n_sites, "previas_abertas": abertas, "aberturas": vezes, "servicos": servicos,
         "dias_ativos": len(dias), "melhor_dia": DIAS[dia_da_semana.most_common(1)[0][0]] if habito else "", "melhor_hora": hora.most_common(1)[0][0] if habito else None,
         "horas": [hora[h] for h in range(24)] if habito else [], "fora_do_horario": round(100 * fora / recebidas) if habito else None,

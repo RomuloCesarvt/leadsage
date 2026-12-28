@@ -74,11 +74,11 @@ export function montarCenas(r: Retrospectiva, empresa = false): Cena[] {
       { nome: pl(r.previas_abertas, 'prévia aberta pelo cliente', 'prévias abertas pelos clientes'), total: r.previas_abertas },
       { nome: 'visitas somando todas', total: r.aberturas > r.previas_abertas ? r.aberturas : 0 }].filter(q => q.total) } : undefined,
   });
-  if (empresa && r.servicos) c.push({ id: 'servicos', rotulo: `Serviços realizados em ${r.ano}`, numero: r.servicos, depois: pl(r.servicos, 'serviço', 'serviços'), visual: { tipo: 'pontos', total: r.servicos, legenda: 'Cada luz é um serviço' } });
+  if (empresa && r.servicos) c.push({ id: 'servicos', rotulo: `Serviços realizados em ${r.ano}`, numero: r.servicos, depois: pl(r.servicos, 'serviço', 'serviços'), visual: { tipo: 'pontos', total: r.servicos, legenda: 'Cada pino é um serviço' } });
   if (r.vendas || r.reunioes) c.push({
     id: 'negocios', rotulo: r.vendas ? 'Negócios fechados' : 'Reuniões marcadas', numero: r.vendas || r.reunioes, depois: r.vendas ? pl(r.vendas, 'negócio', 'negócios') : pl(r.reunioes, 'reunião', 'reuniões'),
     frase: r.vendas && r.reunioes ? `Com ${forte(r.reunioes, 'reunião marcada', 'reuniões marcadas')} pelo caminho.` : undefined,
-    visual: { tipo: 'pontos', total: r.vendas || r.reunioes, legenda: r.vendas ? 'Cada luz é um negócio fechado' : 'Cada luz é uma reunião' },
+    visual: { tipo: 'pontos', total: r.vendas || r.reunioes, legenda: r.vendas ? 'Cada pino é um negócio fechado' : 'Cada pino é uma reunião' },
   });
   return c;
 }
