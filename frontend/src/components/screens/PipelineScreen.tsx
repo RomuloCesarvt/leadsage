@@ -15,7 +15,7 @@ import { rolarNasBordas, useArrastarParaRolar } from '../../lib/arrastarParaRola
 
 const COLUMNS = [
   { key: 'Novo Lead', color: 'bg-blue-600' },
-  { key: 'Contato Enviado', color: 'bg-indigo-600' },
+  { key: 'Contato Enviado', color: 'bg-sky-600' },
   { key: 'Respondeu', color: 'bg-purple-600' },
   { key: 'Qualificado', color: 'bg-cyan-600' },
   { key: 'Reunião', color: 'bg-amber-500' },

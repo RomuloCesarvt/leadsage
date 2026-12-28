@@ -11,7 +11,7 @@ type Paleta = { nome: string; chao: string; rua: string; quadra: string; agua: s
 export const TEMAS: Record<Tema, Paleta> = {
   noite: { nome: 'Noite', chao: '#070d1a', rua: '#13213d', quadra: '#0a1324', agua: '#050a14', luz: '96,150,255', texto: '#ffffff', suave: '#b6c3dc', realce: '#fbbf24', painel: 'rgba(12,21,40,.86)', barra: '#24407a', escuro: true },
   azul: { nome: 'Azul', chao: '#0f2a6b', rua: '#1b3c8c', quadra: '#0d2560', agua: '#0b1f52', luz: '130,176,255', texto: '#ffffff', suave: '#cbd9f7', realce: '#fbbf24', painel: 'rgba(9,24,66,.86)', barra: '#3d63bd', escuro: true },
-  claro: { nome: 'Claro', chao: '#eef2f8', rua: '#ffffff', quadra: '#e5ebf4', agua: '#d8e2f1', luz: '37,99,235', texto: '#0f172a', suave: '#475569', realce: '#1d4ed8', painel: '#ffffff', barra: '#c3d2ee', escuro: false },
+  claro: { nome: 'Claro', chao: '#eef2f8', rua: '#ffffff', quadra: '#e5ebf4', agua: '#d8e2f1', luz: '11,47,107', texto: '#0f172a', suave: '#475569', realce: '#0b2f6b', painel: '#ffffff', barra: '#c3d2ee', escuro: false },
 };
 
 const sorte = (n: number) => { const s = Math.sin(n * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); };

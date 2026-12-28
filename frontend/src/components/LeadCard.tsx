@@ -186,7 +186,7 @@ export const LeadCard: React.FC<{ lead: LeadItem }> = ({ lead }) => {
         </button>
         <button
           onClick={() => setSelectedLeadForMessage(lead)}
-          className="py-2 px-3 rounded-xl bg-gradient-to-r from-indigo-600 to-indigo-700 hover:from-indigo-500 hover:to-indigo-600 text-white font-semibold text-xs flex items-center justify-center gap-1.5 shadow-md shadow-indigo-600/20 transition-all"
+          className="py-2 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs flex items-center justify-center gap-1.5 shadow-md shadow-indigo-600/20 transition-all"
         >
           <Send className="w-3.5 h-3.5" />
           <span>Disparar</span>

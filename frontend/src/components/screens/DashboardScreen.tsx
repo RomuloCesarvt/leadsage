@@ -39,7 +39,7 @@ export const DashboardScreen: React.FC = () => {
   // Pipeline stages
   const stageData = [
     { label: 'Novo Lead', count: leads.filter((l: any) => !l.pipeline_stage || l.pipeline_stage === 'Novos' || l.pipeline_stage === 'Novo Lead').length, color: 'bg-blue-600', dot: 'bg-blue-600' },
-    { label: 'Contato Enviado', count: leads.filter((l: any) => l.pipeline_stage === 'Contato Enviado').length, color: 'bg-indigo-600', dot: 'bg-indigo-600' },
+    { label: 'Contato Enviado', count: leads.filter((l: any) => l.pipeline_stage === 'Contato Enviado').length, color: 'bg-sky-600', dot: 'bg-sky-600' },
     { label: 'Reunião Agendada', count: leads.filter((l: any) => l.pipeline_stage === 'Reunião' || l.pipeline_stage === 'Reunião Agendada').length, color: 'bg-purple-600', dot: 'bg-purple-600' },
     { label: 'Proposta Enviada', count: leads.filter((l: any) => l.pipeline_stage === 'Proposta' || l.pipeline_stage === 'Proposta Enviada').length, color: 'bg-fuchsia-600', dot: 'bg-fuchsia-600' },
     { label: 'Fechado', count: leads.filter((l: any) => l.pipeline_stage === 'Fechado').length, color: 'bg-emerald-600', dot: 'bg-emerald-600' }

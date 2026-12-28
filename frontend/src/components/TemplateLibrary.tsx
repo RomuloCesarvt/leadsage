@@ -124,7 +124,7 @@ export const TemplateLibrary: React.FC<Props> = ({ kind, titulo, subtitulo, temp
             abaixo continuam para quem prefere preencher colchetes. */}
         <button
           onClick={() => setBriefing(true)}
-          className="w-full text-left bg-gradient-to-r from-indigo-600 to-blue-600 rounded-2xl p-4 md:p-5 shadow-sm hover:shadow-lg transition-all flex items-center gap-4"
+          className="w-full text-left bg-blue-600 rounded-2xl p-4 md:p-5 shadow-sm hover:shadow-lg transition-all flex items-center gap-4"
         >
           <div className="w-12 h-12 rounded-xl bg-white/15 border border-white/25 flex items-center justify-center shrink-0">
             <Wand2 className="w-6 h-6 text-white" />

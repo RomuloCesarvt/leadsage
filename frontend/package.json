@@ -29,6 +29,7 @@
     "test:f5": "npx esbuild src/App.test.tsx --bundle --platform=node --format=esm --jsx=automatic --define:import.meta.env={} --loader:.mp3=empty --outfile=node_modules/.cache/app.test.mjs --log-level=error --banner:js=\"import{createRequire}from'module';const require=createRequire(import.meta.url);\" && node node_modules/.cache/app.test.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/plus-jakarta-sans": "^6.0.1",
     "axios": "^1.19.0",
     "canvas-confetti": "^1.9.4",
     "clsx": "^2.1.1",

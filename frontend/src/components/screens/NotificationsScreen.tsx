@@ -92,7 +92,7 @@ export const NotificationsScreen: React.FC = () => {
       <h2 className="text-sm font-bold uppercase tracking-wider text-slate-500 mb-3">Novidades</h2>
       <div className="space-y-6">
         
-        <div className="bg-gradient-to-r from-blue-600 to-indigo-600 rounded-2xl p-8 text-white shadow-md relative overflow-hidden">
+        <div className="bg-blue-600 rounded-2xl p-8 text-white shadow-md relative overflow-hidden">
           <div className="absolute top-0 right-0 w-64 h-64 bg-white opacity-5 rounded-full -translate-y-1/2 translate-x-1/3 blur-2xl"></div>
           <div className="flex items-start gap-6 relative z-10">
             <div className="w-14 h-14 bg-white/20 backdrop-blur-md rounded-2xl flex items-center justify-center shrink-0 shadow-inner">

@@ -97,7 +97,7 @@ export const CreditModal: React.FC = () => {
                   }`}
                 >
                   {pkg.destaque && (
-                    <span className="absolute -top-2 px-2 py-0.5 rounded-full bg-gradient-to-r from-amber-500 to-indigo-600 text-white text-[9px] font-extrabold tracking-wider uppercase">
+                    <span className="absolute -top-2 px-2 py-0.5 rounded-full bg-amber-400 text-blue-950 text-[9px] font-extrabold tracking-wider uppercase">
                       Mais Vendido
                     </span>
                   )}
@@ -163,7 +163,7 @@ export const CreditModal: React.FC = () => {
             onClick={handleTopUp}
             disabled={isProcessing || !provider}
             title={provider ? '' : 'Pagamento ainda não configurado'}
-            className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-indigo-600 hover:from-amber-400 hover:to-indigo-500 text-white font-bold text-xs flex items-center gap-2 shadow-lg shadow-amber-500/20 transition-all"
+            className="px-6 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-blue-950 font-bold text-xs flex items-center gap-2 shadow-lg shadow-amber-500/20 transition-all"
           >
             {isProcessing ? (
               <>

@@ -1,4 +1,17 @@
+@import "@fontsource-variable/plus-jakarta-sans";
 @import "tailwindcss";
+
+@theme {
+  /* A identidade do LeadSage: marinho da coruja + âmbar do bico. "blue" e "indigo" são a mesma cor da marca, para a tela não ter dois azuis.
+     O 600 é exatamente o azul da logo (lib/marca.ts). O guia está em docs/identidade-visual.md. */
+  --color-blue-50: #f0f4fb; --color-blue-100: #dde7f6; --color-blue-200: #bccfec; --color-blue-300: #8fafe0; --color-blue-400: #5b84cc; --color-blue-500: #2a5aac; --color-blue-600: #0b2f6b; --color-blue-700: #08244f; --color-blue-800: #071d40; --color-blue-900: #061733; --color-blue-950: #040f22;
+  --color-indigo-50: #f0f4fb; --color-indigo-100: #dde7f6; --color-indigo-200: #bccfec; --color-indigo-300: #8fafe0; --color-indigo-400: #5b84cc; --color-indigo-500: #2a5aac; --color-indigo-600: #0b2f6b; --color-indigo-700: #08244f; --color-indigo-800: #071d40; --color-indigo-900: #061733; --color-indigo-950: #040f22;
+  --color-amber-50: #fff8eb; --color-amber-100: #feecc7; --color-amber-200: #fddb8d; --color-amber-300: #ffca61; --color-amber-400: #ffb93d; --color-amber-500: #f0a020; --color-amber-600: #c97a0c; --color-amber-700: #9c5a0b; --color-amber-800: #7c470f; --color-amber-900: #643a10; --color-amber-950: #3a1f05;
+  /* letra azul um pouco mais clara que o marinho, para link não se confundir com texto preto; botão clareia ao passar o mouse */
+  --text-color-blue-500: #2a5aac; --text-color-blue-600: #1c4c9c; --text-color-blue-700: #123c82; --background-color-blue-700: #17428c;
+  --text-color-indigo-500: #2a5aac; --text-color-indigo-600: #1c4c9c; --text-color-indigo-700: #123c82; --background-color-indigo-700: #17428c;
+  --font-titulo: 'Plus Jakarta Sans Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
 
 @layer base {
   :root {
@@ -8,7 +21,7 @@
     --border-color: #e2e8f0;
     --border-hover: #cbd5e1;
     --accent-emerald: #10b981;
-    --accent-indigo: #4f46e5;
+    --accent-indigo: #0b2f6b;
     --text-primary: #0f172a;
     --text-secondary: #64748b;
   }
@@ -19,6 +32,9 @@
     font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
     overflow-x: hidden;
   }
+
+  h1, h2, h3 { font-family: var(--font-titulo); }
+  ::selection { background: #ffca61; color: #0b2f6b; }
 
 }
 
