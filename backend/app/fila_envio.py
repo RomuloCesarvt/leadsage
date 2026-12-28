@@ -16,6 +16,7 @@ marcar como enviado, o card do lead anda no pipeline para "Contato Enviado".
 import asyncio
 import re
 import time
+import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any, Awaitable, Callable, Dict, List, Optional, Tuple
 from urllib.parse import quote
@@ -325,6 +326,60 @@ async def contatos_ja_abordados(uid: str) -> Dict[str, str]:
     return achados
 
 
+async def _retorno_ainda_vale(uid: str, item: Dict[str, Any]) -> bool:
+    """Retorno pedido pela pessoa para quem JÁ tem conversa: a conversa existir não o derruba, mas uma resposta (ou SAIR) depois de escrito, sim."""
+    if not item.get("retorno"):
+        return False
+    conversa = await robo_store.obter_conversa(uid, robo_store.id_da_conversa("whatsapp", _telefone_com_pais((item.get("contato") or {}).get("phone"))))
+    if not conversa:
+        return True
+    escrito = _quando(item.get("criado"))
+    falas = [_quando(m.get("em")) for m in conversa.get("mensagens") or [] if m.get("de") == "contato"]
+    return not conversa.get("optout") and not any(f and escrito and f > escrito for f in falas)
+
+
+async def guardar_rascunho(uid: str, lead: Dict[str, Any], texto: str, origem: str = "", substituir: bool = False) -> Dict[str, Any]:
+    """Põe na fila, SEMPRE como rascunho, um texto já escrito. Nada sai sem a pessoa aprovar na Fila de envio.
+
+    Devolve {"resultado": "criado" | "atualizado" | "ja_tem_rascunho" | "recusado", "motivo", "item_id"}."""
+    lid, corpo = str(lead.get("id") or ""), sem_rodape_de_saida(texto).strip()[:1500]
+    if not lid or not corpo:
+        return {"resultado": "recusado", "motivo": "Falta o lead ou a mensagem.", "item_id": ""}
+    from app.ai_sdr import _SE_DIZ_ROBO
+    if _SE_DIZ_ROBO.search(corpo):
+        return {"resultado": "recusado", "motivo": "A mensagem se apresenta como robô ou assistente virtual. Consulte de novo antes de pôr na fila.", "item_id": ""}
+    canal = "whatsapp" if _tem_telefone(lead) else escolher_canal(lead)      # os textos da equipe são escritos para o WhatsApp
+    if not canal:
+        return {"resultado": "recusado", "motivo": "Esse lead não tem telefone, e-mail, Instagram nem LinkedIn.", "item_id": ""}
+    itens = await listar(uid)
+    antes = await historico_do_contato(uid, lead, canal, itens)
+    if antes and antes.get("optout"):
+        return {"resultado": "recusado", "motivo": "Essa pessoa pediu para não receber mais mensagens.", "item_id": ""}
+    aberto = next((i for i in itens if i.get("lead_id") == lid and i.get("status") in ("rascunho", "pendente", "aguardando_limite", "enviando")), None)
+    if aberto and aberto["status"] != "rascunho":
+        return {"resultado": "recusado", "motivo": "Já há uma mensagem aprovada para esse lead, esperando para sair.", "item_id": aberto["id"]}
+    if aberto and not substituir:
+        return {"resultado": "ja_tem_rascunho", "motivo": "Já existe um rascunho para esse lead na fila.", "item_id": aberto["id"]}
+    ja_conversa = canal == "whatsapp" and _chave_do_telefone(lead.get("phone")) in await contatos_ja_abordados(uid)
+    # sempre um item novo: o antigo pode levar seguimentos e prévia de outro texto
+    item = {
+        "id": f"f_{lid}_e{uuid.uuid4().hex[:8]}", "lead_id": lid, "nome": lead.get("company") or lead.get("name") or lid, "canal": canal,
+        "assunto": "", "texto": corpo, "link": link_do_canal(canal, lead, corpo), "gancho": f"Escrita por: {origem}"[:240] if origem else "",
+        "previa": "", "previa_url": "", "seguimentos": [], "momento": "", "ramo": str(lead.get("niche") or lead.get("role") or "")[:80],
+        "nota": lead.get("rating"), "avaliacoes": lead.get("rating_count"),
+        "contato": {"email": lead.get("email") or "", "phone": lead.get("phone") or "", "instagram": _instagram(lead), "linkedin": _linkedin(lead)},
+        "status": "rascunho", "criado": agora(),
+    }
+    if antes or ja_conversa:
+        # tipo "seguimento": não leva o card da promoção nem conta como primeira abordagem
+        item.update({"retorno": True, "tipo": "seguimento", "ja_contatado": {k: (antes or {}).get(k) or d for k, d in (("quando", ""), ("como", canal), ("respondeu", False))}})
+    await _gravar(uid, item)
+    if aberto:
+        aberto.update({"status": "pulado", "motivo": "trocada por um texto novo da Equipe de IA"})
+        await _gravar(uid, aberto)
+    return {"resultado": "atualizado" if aberto else "criado", "motivo": "", "item_id": item["id"]}
+
+
 async def reconciliar(uid: str, forcar: bool = False) -> Dict[str, Any]:
     """Tira da fila (e do "Novo Lead") quem já foi abordado: o que estava para sair vira "pulado" e o card vai para "Contato Enviado".
 
@@ -341,7 +396,7 @@ async def reconciliar(uid: str, forcar: bool = False) -> Dict[str, Any]:
     try:
         for item in await listar(uid):
             if item.get("canal") == "whatsapp" and item.get("status") in ("rascunho", "pendente", "aguardando_limite", "falhou") \
-                    and _chave_do_telefone((item.get("contato") or {}).get("phone")) in ja:
+                    and _chave_do_telefone((item.get("contato") or {}).get("phone")) in ja and not await _retorno_ainda_vale(uid, item):
                 item.update({"status": "pulado", "motivo": "já havia conversa com este número: o robô conduz o resto"})
                 await _gravar(uid, item)
                 pulados += 1
@@ -859,7 +914,8 @@ async def marcar_enviado(uid: str, item_id: str) -> Optional[Dict[str, Any]]:
         agendar_seguimentos(item)
         await _gravar(uid, item)
         await pipeline_store.mover(uid, item["lead_id"], "Contato Enviado",
-                                   motivo=f"mensagem enviada por você ({ROTULO_CANAL.get(item['canal'], item['canal'])})", por="voce")
+                                   motivo=f"mensagem enviada por você ({ROTULO_CANAL.get(item['canal'], item['canal'])})", por="voce",
+                                   sozinho=True)      # só avança: retorno para quem está em "Proposta" não volta o card
     return item
 
 

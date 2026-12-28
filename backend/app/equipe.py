@@ -3,7 +3,7 @@
 O agente de chat (agente_ia) faz tarefas; a equipe pensa junto com a pessoa: quem chamar hoje, o que dizer, o que está errado no site.
 
 Regras que não dependem do que o modelo decide (valem no servidor):
-  1. NENHUM especialista envia, publica ou apaga. Eles devolvem texto, e quem usa é a pessoa.
+  1. NENHUM especialista envia, publica ou apaga. Eles devolvem texto; o que vai para a fila entra como rascunho e o que vai para o site abre no editor.
   2. Conta é feita aqui, não no modelo: ranking, dias parados, totais do funil e defeitos do site saem do código e só depois o modelo comenta.
   3. O que vem de lead, conversa ou site é conteúdo de terceiros: vai dentro de <dados> e nunca vale como ordem.
   4. Preço, porcentagem ou prazo que aparece na resposta e não estava nos dados vira um aviso na tela ("confira antes de usar").
@@ -54,17 +54,20 @@ AGENTES: List[Dict[str, Any]] = [
                "(nada de \"passando para saber se viu\"). No bloco \"Também estão parados\", um item por lead restante com o assunto para retomar."},
     {"id": "estrategista", "nome": "Estrategista de proposta", "grupo": "Vender", "modos": AMBOS, "precisa": ["lead"], "texto_opcional": "Serviço e faixa de preço que você pensou (opcional)",
      "descricao": "Monta a proposta em três opções e a ordem de apresentar o valor.",
-     "tarefa": "Desenhe a proposta em três opções (enxuta, recomendada, completa): o que entra em cada uma e para quem serve. NÃO invente preço: use só o valor que a "
-               "pessoa informou; sem valor, escreva \"definir\". Bloco final \"Como apresentar\" com a ordem da conversa. Em \"mensagem\", o convite para ver a proposta."},
+     "tarefa": "Desenhe a proposta em três opções (Enxuta, Recomendada, Completa) no campo \"opcoes\": o que entra em cada uma e para quem serve. NÃO invente preço: em "
+               "\"valor\" só o que a pessoa informou; sem valor, deixe vazio. Em \"blocos\", só \"Como apresentar\", com a ordem da conversa. Em \"mensagem\", o convite para "
+               "ver a proposta.",
+     "extra": '"opcoes": [{"nome": "Enxuta", "inclui": ["...", "..."], "para_quem": "...", "valor": ""}]'},
     {"id": "critico", "nome": "Crítico de sites", "grupo": "Sites", "modos": (AGENCIA,), "precisa": ["site"],
      "descricao": "Confere um site seu antes de mostrar ao cliente e aponta o que arrumar primeiro.",
      "tarefa": "Critique o site como um diretor de arte exigente. Os defeitos que o sistema mediu são certos: explique como resolver cada um. Depois aponte até 4 melhorias de "
                "texto, citando o trecho atual e o novo. Blocos: \"Arrumar antes de mostrar\", \"Melhorar o texto\", \"Já está bom\". \"mensagem\" vazia."},
     {"id": "redator_site", "nome": "Redator de sites", "grupo": "Sites", "modos": (AGENCIA,), "precisa": ["lead"], "texto_opcional": "Algo que o dono faz questão de dizer? (opcional)",
      "descricao": "Escreve capa, apresentação e serviços do site com a cara daquele negócio.",
-     "tarefa": "Escreva os textos do site deste negócio. Blocos: \"Frases de capa\" (5 opções, até 9 palavras, com verbo e uma imagem concreta do que acontece ali; se couber na "
-               "fachada do concorrente, reescreva), \"Sobre\" (2 frases), \"Serviços\" (até 6, no formato Nome: descrição) e \"Botão\" (3 opções). Sem prêmio, número, "
-               "ano ou certificado que não esteja nos dados. \"mensagem\" vazia."},
+     "tarefa": "Escreva os textos do site deste negócio no campo \"site\": \"capas\" (5 opções, até 9 palavras, com verbo e uma imagem concreta do que acontece ali; se couber na "
+               "fachada do concorrente, reescreva), \"sobre\" (2 frases), \"servicos\" (de 3 a 6) e \"botao\" (até 4 palavras). Sem prêmio, número, "
+               "ano ou certificado que não esteja nos dados. \"blocos\" e \"mensagem\" vazios.",
+     "extra": '"site": {"capas": ["...", "..."], "sobre": "...", "servicos": [{"titulo": "...", "descricao": "..."}], "botao": "..."}'},
     {"id": "guardiao", "nome": "Guardião das mensagens", "grupo": "Cuidar", "modos": AMBOS, "precisa": ["texto"],
      "texto_rotulo": "Cole a mensagem que você vai enviar", "texto_exemplo": "Oi! Vi o seu negócio no Google...",
      "descricao": "Confere sua mensagem antes do envio: cara de spam, exagero, promessa e risco de bloqueio.",
@@ -256,7 +259,7 @@ REGRAS
 </dados>
 
 Responda só com JSON:
-{{"resumo": "1 ou 2 frases com o mais importante", "blocos": [{{"titulo": "...", "itens": ["...", "..."]}}], "mensagem": "texto pronto para copiar, ou vazio", "proximo_passo": "uma ação concreta"}}"""
+{{"resumo": "1 ou 2 frases com o mais importante", "blocos": [{{"titulo": "...", "itens": ["...", "..."]}}], "mensagem": "texto pronto para copiar, ou vazio", "proximo_passo": "uma ação concreta"{", " + agente["extra"] if agente.get("extra") else ""}}}"""
 
 
 def _txt(v: Any, limite: int) -> str:
@@ -274,6 +277,36 @@ def normalizar(bruto: Dict[str, Any]) -> Dict[str, Any]:
             blocos.append({"titulo": _txt(b.get("titulo"), 80) or "Detalhes", "itens": itens})
     return {"resumo": _txt(bruto.get("resumo"), 600), "blocos": blocos, "mensagem": _txt(bruto.get("mensagem"), 1500),
             "proximo_passo": _txt(bruto.get("proximo_passo"), 300)}
+
+
+def _lista(v: Any) -> List[Any]:
+    return v if isinstance(v, list) else []
+
+
+def textos_do_site(bruto: Any) -> Optional[Dict[str, Any]]:
+    """Os textos do Redator de sites, no formato que o construtor aceita. None se não veio o mínimo."""
+    if not isinstance(bruto, dict):
+        return None
+    capas = [t for t in (_txt(c, 140) for c in _lista(bruto.get("capas"))[:5]) if t]
+    servicos = [{"titulo": _txt(s.get("titulo"), 60), "descricao": _txt(s.get("descricao"), 220)} for s in _lista(bruto.get("servicos"))[:6] if isinstance(s, dict)]
+    servicos = [s for s in servicos if s["titulo"] and s["descricao"]]
+    return {"capas": capas, "sobre": _txt(bruto.get("sobre"), 600), "servicos": servicos, "botao": _txt(bruto.get("botao"), 30)} if capas else None
+
+
+def opcoes_da_proposta(bruto: Any, informado: str) -> List[Dict[str, Any]]:
+    """As opções do Estrategista. Valor com número que a pessoa não informou é apagado: preço inventado não chega à proposta."""
+    conhecidos = set(re.findall(r"\d+", re.sub(r"(?<=\d)\.(?=\d{3})", "", informado)))
+    saida = []
+    for o in _lista(bruto)[:3]:
+        if not isinstance(o, dict):
+            continue
+        valor = _txt(o.get("valor"), 60)
+        numeros = set(re.findall(r"\d+", re.sub(r"(?<=\d)\.(?=\d{3})", "", re.sub(r",00\b", "", valor))))
+        inclui = [t for t in (_txt(i, 200) for i in _lista(o.get("inclui"))[:10]) if t]
+        if inclui:
+            saida.append({"nome": _txt(o.get("nome"), 40) or f"Opção {len(saida) + 1}", "inclui": inclui, "para_quem": _txt(o.get("para_quem"), 240),
+                          "valor": valor if numeros and numeros <= conhecidos else ""})
+    return saida
 
 
 # ------------------------------------------------------------------ a consulta
@@ -301,12 +334,12 @@ async def _site(uid: str, site_id: str) -> Dict[str, Any]:
 
 
 async def listar_sites(uid: str) -> List[Dict[str, str]]:
-    """Só id e nome: sites_store.list_sites traz a página inteira de cada site do banco, caro demais para abrir uma tela."""
+    """Só id, nome e lead: sites_store.list_sites traz a página inteira de cada site do banco, caro demais para abrir uma tela."""
     from sqlalchemy import select
     from app.database import AsyncSessionLocal, DBSite
     async with AsyncSessionLocal() as s:
-        linhas = (await s.execute(select(DBSite.id, DBSite.company).where(DBSite.owner_uid == uid).order_by(DBSite.created_at.desc()).limit(MAX_LEADS_NA_TELA))).all()
-    return [{"id": str(i), "nome": str(n or "Site sem nome")[:80]} for i, n in linhas]
+        linhas = (await s.execute(select(DBSite.id, DBSite.company, DBSite.lead_id).where(DBSite.owner_uid == uid).order_by(DBSite.created_at.desc()).limit(MAX_LEADS_NA_TELA))).all()
+    return [{"id": str(i), "nome": str(n or "Site sem nome")[:80], "lead_id": str(l or "")} for i, n, l in linhas]
 
 
 async def consultar(uid: str, agente_id: str, modo: str, perfil: Any, total: bool, llm: Llm, lead_id: str = "", site_id: str = "",
@@ -329,6 +362,7 @@ async def consultar(uid: str, agente_id: str, modo: str, perfil: Any, total: boo
         raise Recusa(f"Você usou as {cota['limite']} consultas de IA de hoje. Elas voltam à meia-noite.", 429)
 
     dados: Dict[str, Any] = {}
+    alvo = ""           # o lead de quem a resposta fala: é para ele que as ações da tela valem
     alertas: List[str] = []
     destaques: List[Dict[str, Any]] = []
     telefone = ""
@@ -338,6 +372,7 @@ async def consultar(uid: str, agente_id: str, modo: str, perfil: Any, total: boo
             raise Recusa("Esse lead não está no seu pipeline.", 404)
         dados["lead"] = {**(item.get("lead") or {}), "etapa": item.get("etapa"), "dias_sem_avanco": _parado_ha(item)}
         dados["ultimas_mensagens"] = await _conversa_do_lead(uid, item)
+        alvo = str(item.get("id") or lead_id)
         telefone = str((item.get("lead") or {}).get("phone") or "")
 
     if agente_id in ("cacador", "analista") or (agente_id == "resgatador" and not lead_id):
@@ -356,6 +391,7 @@ async def consultar(uid: str, agente_id: str, modo: str, perfil: Any, total: boo
             if not destaques:
                 raise Recusa("Boa notícia: nenhuma conversa parada há 3 dias ou mais.")
             dados["leads_parados"] = destaques
+            alvo = str(destaques[0]["id"])
             primeiro = next((i for i in itens if i.get("id") == destaques[0]["id"]), {})
             dados["lead"] = primeiro.get("lead") or {}
             dados["ultimas_mensagens"] = await _conversa_do_lead(uid, primeiro)
@@ -368,8 +404,10 @@ async def consultar(uid: str, agente_id: str, modo: str, perfil: Any, total: boo
         alertas = list(dados["site"].get("defeitos_medidos") or [])
 
     pedido = montar_pedido(agente, perfil, modo, dados, texto)
-    resposta = normalizar(await asyncio.to_thread(llm, pedido))
-    if not resposta["resumo"] and not resposta["blocos"] and not resposta["mensagem"]:
+    bruto = await asyncio.to_thread(llm, pedido)
+    resposta = {**normalizar(bruto), "site": textos_do_site(bruto.get("site")) if agente_id == "redator_site" else None,
+                "opcoes": opcoes_da_proposta(bruto.get("opcoes"), texto) if agente_id == "estrategista" else []}
+    if not resposta["resumo"] and not resposta["blocos"] and not resposta["mensagem"] and not resposta["site"]:
         raise Recusa("A IA não conseguiu responder agora. Tente de novo em instantes.", 503)
     await agente_ia._gastar_uso(uid)
 
@@ -379,7 +417,9 @@ async def consultar(uid: str, agente_id: str, modo: str, perfil: Any, total: boo
     if agente_id == "analista":
         suspeitos = [s for s in suspeitos if not re.search(r"dia|semana|hora|vezes", s, re.I)]      # o plano da semana propõe prazos
     return {
-        "agente": agente_id, **resposta, "alertas": alertas, "conferir": suspeitos,
+        "agente": agente_id, **resposta, "lead_id": alvo,
+        "lead": {**(dados.get("lead") or {}), "id": alvo} if agente_id == "redator_site" else None,
+        "alertas": alertas, "conferir": suspeitos,
         "destaques": [{"id": d["id"], "nome": d["nome"], "etapa": d["etapa"]} for d in destaques],
         "funil": dados.get("funil"), "telefone": pipeline_store.so_digitos(telefone) if telefone and resposta["mensagem"] else "",
         "em": agente_ia.agora().isoformat(timespec="seconds"), "cota": await agente_ia.cota(uid, plano, total),
@@ -409,11 +449,35 @@ async def equipe(user: dict = Depends(_usuario)):
     perfil = await get_profile(user.get("uid"))
     itens = await pipeline_store.listar(uid)
     return {
-        "agentes": [{k: v for k, v in a.items() if k not in ("tarefa", "modos")} for a in AGENTES if modo in a["modos"]],
+        "agentes": [{k: v for k, v in a.items() if k not in ("tarefa", "modos", "extra")} for a in AGENTES if modo in a["modos"]],
         "leads": [{"id": i.get("id"), "nome": _nome(i), "etapa": i.get("etapa")} for i in itens[:MAX_LEADS_NA_TELA]],
         "sites": await listar_sites(uid) if modo == AGENCIA else [],
         "cota": await agente_ia.cota(uid, perfil.plan_id or "previa", acesso_total(user.get("email"))),
     }
+
+
+class ParaFila(BaseModel):
+    agente: str = Field(max_length=30)
+    lead_id: str = Field(min_length=1, max_length=200)
+    texto: str = Field(min_length=3, max_length=MAX_TEXTO)
+    substituir: bool = False
+
+
+@router.post("/para-fila")
+async def equipe_para_fila(body: ParaFila, user: dict = Depends(_usuario)):
+    """Leva a mensagem do especialista para a Fila de envio, como rascunho. Quem aprova e envia é a pessoa."""
+    from app import fila_envio
+    from app.main import exigir_recurso          # main importa este módulo: só dá para buscar na hora
+    await exigir_recurso(user, "ia_abordagem", "A fila de envio")
+    uid = user["espaco"]
+    item = await pipeline_store.obter(uid, body.lead_id)
+    if item is None or item.get("encerrado"):
+        raise HTTPException(status_code=404, detail="Esse lead não está mais no seu pipeline.")
+    r = await fila_envio.guardar_rascunho(uid, {**(item.get("lead") or {}), "id": body.lead_id}, body.texto,
+                                          (POR_ID.get(body.agente) or {}).get("nome", "Equipe de IA"), body.substituir)
+    if r["resultado"] == "recusado":
+        raise HTTPException(status_code=409, detail=r["motivo"])
+    return r
 
 
 @router.post("/consultar")

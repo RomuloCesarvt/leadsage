@@ -137,6 +137,9 @@ interface AppContextType {
   // Site que o construtor deve reabrir. Nulo = criar do zero.
   siteEmEdicao: any | null;
   setSiteEmEdicao: (site: any | null) => void;
+  /** O que o Estrategista de proposta deixou preenchido para a tela Propostas abrir. */
+  propostaInicial: any | null;
+  setPropostaInicial: (p: any | null) => void;
 }
 
 const chaveDosLeads = (uid: string) => `LEADSAGE_LEADS:${uid}`;
@@ -203,6 +206,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return telas[pedida] || 'dashboard';
   });
   const [siteEmEdicao, setSiteEmEdicao] = useState<any | null>(null);
+  const [propostaInicial, setPropostaInicial] = useState<any | null>(null);
 
   useEffect(() => {
     // No app empacotado a entrada com Google e por redirecionamento: sem
@@ -503,7 +507,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         viewState,
         setViewState,
         siteEmEdicao,
-        setSiteEmEdicao
+        setSiteEmEdicao,
+        propostaInicial,
+        setPropostaInicial
       } as any}
     >
       {children}

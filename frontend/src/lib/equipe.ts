@@ -8,10 +8,14 @@ export interface CotaDaEquipe { usados: number; limite: number | null; restantes
 export interface DadosDaEquipe {
   agentes: Especialista[];
   leads: { id: string; nome: string; etapa: string }[];
-  sites: { id: string; nome: string }[];
+  sites: { id: string; nome: string; lead_id: string }[];
   cota: CotaDaEquipe;
 }
+export interface TextosDoSite { capas: string[]; sobre: string; servicos: { titulo: string; descricao: string }[]; botao: string }
+export interface OpcaoDaProposta { nome: string; inclui: string[]; para_quem: string; valor: string }
 export interface RespostaDaEquipe {
+  /** o lead de quem a resposta fala; vazio quando não é sobre um lead */
+  lead_id: string; lead: any | null; site: TextosDoSite | null; opcoes: OpcaoDaProposta[];
   agente: string; resumo: string; blocos: { titulo: string; itens: string[] }[]; mensagem: string; proximo_passo: string;
   alertas: string[]; conferir: string[]; destaques: { id: string; nome: string; etapa: string }[];
   funil: { total: number; por_etapa: Record<string, number> } | null;

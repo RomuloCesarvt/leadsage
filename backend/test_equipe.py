@@ -136,3 +136,13 @@ def test_o_chat_recebe_prazo_absoluto():
     import pathlib, re
     fontes = pathlib.Path(equipe.__file__).parent.glob("*.py")
     assert not [f.name for f in fontes if re.search(r"gerar_json\([^\n]*prazo=\d", f.read_text(encoding="utf-8"))]
+
+
+def test_consulta_devolve_o_que_a_acao_precisa():
+    ITENS.extend([item("a"), item("p", "Proposta", 5)])
+    site = {"capas": ["Pão que sai às seis", 7], "sobre": "Padaria.", "servicos": [{"titulo": "Pães", "descricao": "Do dia"}, "x"], "botao": "Pedir"}
+    f = lambda ag, bruto, **k: asyncio.run(equipe.consultar("u1", ag, "agencia", PERFIL, False, lambda p: bruto, **k))
+    r = f("redator_site", {**BOA, "blocos": [], "mensagem": "", "site": site}, lead_id="a")
+    assert r["site"]["servicos"] == [{"titulo": "Pães", "descricao": "Do dia"}] and r["lead"]["id"] == "a" == r["lead_id"]
+    assert f("redator_site", {**BOA, "site": "x"}, lead_id="a")["site"] is None
+    assert f("resgatador", dict(BOA))["lead_id"] == "p"

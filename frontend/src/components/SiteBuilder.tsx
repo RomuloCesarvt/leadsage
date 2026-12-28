@@ -107,6 +107,7 @@ export const SiteBuilder: React.FC = () => {
   const [verCodigo, setVerCodigo] = useState(false);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState('');
+  const [aviso, setAviso] = useState('');
   const [gerandoTextos, setGerandoTextos] = useState(false);
   // A identidade que a IA calculou para este negócio, para a tela poder
   // dizer POR QUE o site ficou com essa cara.
@@ -214,6 +215,8 @@ export const SiteBuilder: React.FC = () => {
     const achado = SITE_TEMPLATES.find(t => t.nome === siteEmEdicao.template);
     setTemplate(achado || SITE_TEMPLATES[0]);
     setSiteId(siteEmEdicao.id);
+    if (siteEmEdicao.lead) setLead(siteEmEdicao.lead); // site novo vindo da Equipe de IA: nasce ligado ao lead
+    setAviso(siteEmEdicao.aviso || '');
     setSiteEmEdicao(null);
   }, [siteEmEdicao, setSiteEmEdicao]);
 
@@ -486,6 +489,12 @@ export const SiteBuilder: React.FC = () => {
   return (
     <div className="flex-1 flex flex-col h-[calc(100dvh-12.5rem)] md:h-[calc(100dvh-140px)]">
 
+      {aviso && (
+        <p role="status" className="mb-3 p-3 rounded-xl bg-blue-50 text-sm text-blue-900 flex items-center justify-between gap-3">
+          {aviso}
+          <button onClick={() => setAviso('')} className="shrink-0 min-h-11 px-2 font-bold text-blue-700 hover:text-blue-900">Entendi</button>
+        </p>
+      )}
       <div className="flex items-center justify-between gap-2 md:gap-4 mb-3 md:mb-4 flex-wrap">
         <button
           onClick={() => setTemplate(null)}

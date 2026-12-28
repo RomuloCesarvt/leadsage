@@ -148,6 +148,9 @@ export const api = {
   async equipeConsultar(pedido: { agente: string; lead_id?: string; site_id?: string; texto?: string }): Promise<RespostaDaEquipe> {
     return await fetchWithToken('/equipe/consultar', { method: 'POST', body: JSON.stringify(pedido) });
   },
+  async equipeParaFila(pedido: { agente: string; lead_id: string; texto: string; substituir?: boolean }): Promise<{ resultado: 'criado' | 'atualizado' | 'ja_tem_rascunho' }> {
+    return await fetchWithToken('/equipe/para-fila', { method: 'POST', body: JSON.stringify(pedido) });
+  },
   // agente de chat
   async agenteEstado(): Promise<any> { return await fetchWithToken('/agente'); },
   async agenteMensagem(texto: string): Promise<any> { return await fetchWithToken('/agente/mensagem', { method: 'POST', body: JSON.stringify({ texto }) }); },

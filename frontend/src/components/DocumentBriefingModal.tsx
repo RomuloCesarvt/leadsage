@@ -4,6 +4,7 @@ import { X, Sparkles, Loader2, AlertCircle, Wand2 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { api } from '../services/api';
 import type { DocumentAIResponse } from '../types';
+import type { PropostaInicial } from '../lib/equipeAcoes';
 
 /**
  * O briefing que vira proposta ou contrato.
@@ -24,18 +25,20 @@ type Props = {
   kind: 'proposta' | 'contrato';
   onFechar: () => void;
   onPronto: (doc: DocumentAIResponse) => void;
+  /** Campos que já chegam preenchidos (Equipe de IA). */
+  inicial?: PropostaInicial | null;
 };
 
-export const DocumentBriefingModal: React.FC<Props> = ({ kind, onFechar, onPronto }) => {
+export const DocumentBriefingModal: React.FC<Props> = ({ kind, onFechar, onPronto, inicial }) => {
   const { leads, user } = useApp() as any;
 
-  const [leadId, setLeadId] = useState('');
+  const [leadId, setLeadId] = useState(inicial?.lead_id || '');
   const [servico, setServico] = useState(user?.product_description || '');
-  const [escopo, setEscopo] = useState('');
-  const [valor, setValor] = useState('');
+  const [escopo, setEscopo] = useState(inicial?.escopo || '');
+  const [valor, setValor] = useState(inicial?.valor || '');
   const [condicoes, setCondicoes] = useState('');
   const [prazo, setPrazo] = useState('');
-  const [observacoes, setObservacoes] = useState('');
+  const [observacoes, setObservacoes] = useState(inicial?.observacoes || '');
   const [gerando, setGerando] = useState(false);
   const [erro, setErro] = useState('');
 

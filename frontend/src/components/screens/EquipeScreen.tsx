@@ -1,14 +1,17 @@
 /**
  * Equipe de IA: dez especialistas, cada um com uma função. A pessoa escolhe quem consultar, diz sobre qual lead ou site, e recebe texto.
- * Nada é enviado daqui: a mensagem sai por "Copiar" ou abre no WhatsApp da pessoa, que decide se manda.
+ * Nada é enviado nem publicado daqui: a mensagem vai para a Fila de envio como rascunho, o texto do site abre no construtor e a proposta abre preenchida.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  AlertTriangle, BarChart3, Check, Copy, Crosshair, Eye, FileSearch, Loader2, MessageCircle, MessageSquareQuote, PenLine, RotateCcw, Send,
+  AlertTriangle, BarChart3, Check, Copy, Crosshair, Eye, FileSearch, FileText, ListPlus, Loader2, MessageCircle, MessageSquareQuote, PenLine, RotateCcw, Send,
   ShieldCheck, Sparkles, Target, Type,
 } from 'lucide-react';
 import { api } from '../../services/api';
-import { linkDoWhats, oQueFalta, pedeLead, pedeTexto, type DadosDaEquipe, type Especialista, type RespostaDaEquipe } from '../../lib/equipe';
+import { useApp } from '../../context/AppContext';
+import { modoDaConta } from '../../lib/modoDaConta';
+import { propostaDaOpcao, siteComTextos } from '../../lib/equipeAcoes';
+import { linkDoWhats, oQueFalta, pedeLead, pedeTexto, type DadosDaEquipe, type Especialista, type OpcaoDaProposta, type RespostaDaEquipe } from '../../lib/equipe';
 
 const ICONES: Record<string, any> = {
   cacador: Crosshair, detetive: FileSearch, redator: PenLine, objecoes: MessageSquareQuote, resgatador: RotateCcw, estrategista: Target,
@@ -17,18 +20,32 @@ const ICONES: Record<string, any> = {
 const campo = 'w-full px-3.5 py-3 text-base md:text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100';
 const rotulo = 'block text-sm font-semibold text-slate-700 mb-1.5';
 
+const botao = 'min-h-11 px-4 rounded-xl text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors disabled:opacity-60';
+const botaoClaro = `${botao} bg-white border border-slate-300 text-slate-800 hover:bg-slate-50`;
+const botaoForte = `${botao} bg-blue-600 text-white hover:bg-blue-700`;
+
+/** Ir ao construtor ou à fila e voltar não pode apagar a resposta (cada consulta gasta cota). Guardado por conta e modo, só nesta aba. */
+let guardado: { de: string; atual: string; lead: string; respostas: Record<string, RespostaDaEquipe> } = { de: '', atual: '', lead: '', respostas: {} };
+
 export const EquipeScreen: React.FC = () => {
+  const { user, leads, setViewState, setSiteEmEdicao, setPropostaInicial } = useApp() as any;
+  const conta = `${user?.uid || ''}:${modoDaConta(user)}`;
+  const antes = guardado.de === conta ? guardado : null;
   const [dados, setDados] = useState<DadosDaEquipe | null>(null);
   const [erroGeral, setErroGeral] = useState('');
-  const [atual, setAtual] = useState('');
-  const [lead, setLead] = useState('');
+  const [atual, setAtual] = useState(antes?.atual || '');
+  const [lead, setLead] = useState(antes?.lead || '');
   const [site, setSite] = useState('');
   const [textos, setTextos] = useState<Record<string, string>>({});
-  const [respostas, setRespostas] = useState<Record<string, RespostaDaEquipe>>({});
+  const [respostas, setRespostas] = useState<Record<string, RespostaDaEquipe>>(antes?.respostas || {});
   const [erros, setErros] = useState<Record<string, string>>({});
   const [pensando, setPensando] = useState('');
   const [copiado, setCopiado] = useState(false);
+  const [capas, setCapas] = useState<Record<string, number>>({});
+  // andamento da ação de cada resposta, por especialista: fila | trocar (já havia rascunho) | erro
+  const [acao, setAcao] = useState<{ id: string; estado: 'andando' | 'na_fila' | 'trocar' | 'erro'; texto?: string } | null>(null);
   const painel = useRef<HTMLDivElement>(null);
+  useEffect(() => { guardado = { de: conta, atual, lead, respostas }; }, [conta, atual, lead, respostas]);
 
   const carregar = useCallback(async () => {
     setErroGeral('');
@@ -59,16 +76,16 @@ export const EquipeScreen: React.FC = () => {
   const Icone = ICONES[esp.id] || Sparkles;
 
   const escolher = (id: string) => {
-    setAtual(id); setCopiado(false);
+    setAtual(id); setCopiado(false); setAcao(null);
     if (window.innerWidth < 1024) requestAnimationFrame(() => painel.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
   };
   const consultar = async () => {
     if (falta || pensando || semCota) return;
     const id = esp.id;
-    setPensando(id); setErros(e => ({ ...e, [id]: '' })); setCopiado(false);
+    setPensando(id); setErros(e => ({ ...e, [id]: '' })); setCopiado(false); setAcao(null);
     try {
       const nova = await api.equipeConsultar({ agente: id, lead_id: pedeLead(esp) ? lead : '', site_id: esp.precisa.includes('site') ? site : '', texto: pedeTexto(esp) ? texto : '' });
-      setRespostas(x => ({ ...x, [id]: nova }));
+      setRespostas(x => ({ ...x, [id]: nova })); setCapas(c => ({ ...c, [id]: 0 }));
       setDados(d => (d ? { ...d, cota: nova.cota } : d));
     } catch (e: any) { setErros(x => ({ ...x, [id]: e?.message || 'Não deu certo agora. Tente de novo em instantes.' })); }
     finally { setPensando(''); }
@@ -76,6 +93,31 @@ export const EquipeScreen: React.FC = () => {
   const copiar = async () => {
     try { await navigator.clipboard.writeText(r.mensagem); setCopiado(true); setTimeout(() => setCopiado(false), 2000); } catch { /* o texto segue visível para copiar à mão */ }
   };
+  const agir = async (fazer: () => Promise<void>) => {
+    if (acao?.estado === 'andando') return;
+    setAcao({ id: esp.id, estado: 'andando' });
+    try { await fazer(); }
+    catch (e: any) { setAcao({ id: esp.id, estado: 'erro', texto: e?.message || 'Não deu certo agora. Tente de novo em instantes.' }); }
+  };
+  const porNaFila = (substituir = false) => agir(async () => {
+    const x = await api.equipeParaFila({ agente: esp.id, lead_id: r.lead_id, texto: r.mensagem, substituir });
+    setAcao({ id: esp.id, estado: x.resultado === 'ja_tem_rascunho' ? 'trocar' : 'na_fila' });
+  });
+  const siteDoLead = r?.site ? dados.sites.find(s => s.lead_id && s.lead_id === r.lead_id) : undefined;
+  const usarNoSite = () => agir(async () => {
+    const textosDoSite = r.site!;
+    const l = (leads || []).find((x: any) => x.id === r.lead_id) || r.lead;
+    const [salvo, fotos] = await Promise.all([
+      siteDoLead ? api.getSite(siteDoLead.id) : null,
+      siteDoLead ? [] : api.imagens(l?.niche || l?.role || '').then(x => x.imagens.map(f => f.url)).catch(() => []),
+    ]);
+    const pronto = siteComTextos(l, salvo as any, textosDoSite, textosDoSite.capas[capas[esp.id] || 0] || textosDoSite.capas[0], fotos);
+    setSiteEmEdicao({ ...pronto, aviso: `Os textos do Redator já estão no site. Confira${r.conferir.length ? ` (principalmente ${r.conferir.join(', ')})` : ''} e clique em ${pronto.id ? 'Salvar alterações' : 'Publicar'} para valer.` });
+    setViewState('create-site');
+  });
+  const abrirSite = (id: string) => agir(async () => { setSiteEmEdicao(await api.getSite(id)); setViewState('create-site'); });
+  const abrirProposta = (o: OpcaoDaProposta) => { setPropostaInicial(propostaDaOpcao(r.lead_id, o)); setViewState('proposals'); };
+  const andando = acao?.id === esp.id && acao.estado === 'andando';
   const zap = r?.mensagem && r.telefone ? linkDoWhats(r.telefone, r.mensagem) : '';
 
   return (
@@ -83,7 +125,7 @@ export const EquipeScreen: React.FC = () => {
       <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-800">Equipe de IA</h1>
-          <p className="text-slate-600 text-sm mt-1 max-w-xl">Escolha quem pode ajudar agora. Eles analisam e escrevem; quem envia é sempre você.</p>
+          <p className="text-slate-600 text-sm mt-1 max-w-xl">Escolha quem pode ajudar agora. Eles analisam e escrevem; quem envia e publica é sempre você.</p>
         </div>
         <p className="text-sm text-slate-600">
           {dados.cota.limite === null ? 'Consultas sem limite' : <><b className="text-slate-800 tabular-nums">{dados.cota.restantes}</b> de {dados.cota.limite} consultas hoje</>}
@@ -184,11 +226,22 @@ export const EquipeScreen: React.FC = () => {
                   </div>
                 )}
 
+                {r.conferir.length > 0 && (
+                  <p className="p-3.5 rounded-xl bg-amber-50 text-sm text-amber-900">
+                    <b>Confira antes de usar:</b> {r.conferir.join(', ')} {r.conferir.length > 1 ? 'não estavam' : 'não estava'} nos seus dados.
+                  </p>
+                )}
+
                 {r.mensagem && (
                   <div className="rounded-xl bg-emerald-50 p-4">
                     <p className="whitespace-pre-wrap text-[15px] leading-relaxed text-slate-900 max-w-[68ch]">{r.mensagem}</p>
                     <div className="mt-4 flex flex-wrap gap-2">
-                      <button onClick={() => void copiar()} className="min-h-11 px-4 rounded-xl bg-white border border-slate-300 text-sm font-bold text-slate-800 inline-flex items-center gap-2 hover:bg-slate-50">
+                      {r.lead_id && !(acao?.id === esp.id && (acao.estado === 'na_fila' || acao.estado === 'trocar')) && (
+                        <button onClick={() => void porNaFila()} disabled={andando} className={botaoForte}>
+                          {andando ? <Loader2 className="w-4 h-4 animate-spin" /> : <ListPlus className="w-4 h-4" />} Pôr na fila para revisar
+                        </button>
+                      )}
+                      <button onClick={() => void copiar()} className={botaoClaro}>
                         {copiado ? <><Check className="w-4 h-4 text-emerald-600" /> Copiado</> : <><Copy className="w-4 h-4" /> Copiar</>}
                       </button>
                       {zap && (
@@ -197,13 +250,70 @@ export const EquipeScreen: React.FC = () => {
                         </a>
                       )}
                     </div>
+                    {acao?.id === esp.id && acao.estado === 'na_fila' && (
+                      <p className="mt-3 text-sm text-slate-800 flex flex-wrap items-center gap-x-3">
+                        <span className="inline-flex items-center gap-1.5"><Check className="w-4 h-4 text-emerald-700" /> Está na fila como rascunho. Só sai se você aprovar.</span>
+                        <button onClick={() => setViewState('fila')} className="min-h-11 font-bold text-blue-700 hover:text-blue-900">Abrir a fila</button>
+                      </p>
+                    )}
+                    {acao?.id === esp.id && acao.estado === 'trocar' && (
+                      <p className="mt-3 text-sm text-slate-800 flex flex-wrap items-center gap-x-4">
+                        <span>Já existe um rascunho para esse lead na fila.</span>
+                        <button onClick={() => void porNaFila(true)} className="min-h-11 font-bold text-blue-700 hover:text-blue-900">Trocar por este</button>
+                        <button onClick={() => setAcao(null)} className="min-h-11 font-bold text-slate-600 hover:text-slate-900">Manter o que está lá</button>
+                      </p>
+                    )}
                   </div>
                 )}
 
-                {r.conferir.length > 0 && (
-                  <p className="p-3.5 rounded-xl bg-amber-50 text-sm text-amber-900">
-                    <b>Confira antes de usar:</b> {r.conferir.join(', ')} {r.conferir.length > 1 ? 'não estavam' : 'não estava'} nos seus dados.
-                  </p>
+                {acao?.id === esp.id && acao.estado === 'erro' && <p className="p-3.5 rounded-xl bg-red-50 text-sm text-red-800">{acao.texto}</p>}
+
+                {r.site && (
+                  <div className="space-y-5">
+                    <fieldset>
+                      <legend className="text-sm font-bold text-slate-800 mb-2">Escolha a frase de capa</legend>
+                      {r.site.capas.map((c, i) => (
+                        <label key={i} className="flex items-start gap-3 min-h-11 py-2 text-[15px] text-slate-800 cursor-pointer">
+                          <input type="radio" name="eq-capa" className="mt-1 w-4 h-4 accent-blue-600" checked={(capas[esp.id] || 0) === i} onChange={() => setCapas(x => ({ ...x, [esp.id]: i }))} />{c}
+                        </label>
+                      ))}
+                    </fieldset>
+                    {r.site.sobre && <div><h3 className="text-sm font-bold text-slate-800 mb-1.5">Sobre</h3><p className="text-sm leading-relaxed text-slate-700 max-w-[68ch]">{r.site.sobre}</p></div>}
+                    {r.site.servicos.length > 0 && (
+                      <div>
+                        <h3 className="text-sm font-bold text-slate-800 mb-1.5">Serviços</h3>
+                        <ul className="space-y-1.5">{r.site.servicos.map((s, i) => <li key={i} className="text-sm leading-relaxed text-slate-700 max-w-[68ch]"><b className="text-slate-800">{s.titulo}:</b> {s.descricao}</li>)}</ul>
+                      </div>
+                    )}
+                    {r.site.botao && <p className="text-sm text-slate-700"><b className="text-slate-800">Botão:</b> {r.site.botao}</p>}
+                    <div>
+                      <button onClick={() => void usarNoSite()} disabled={andando} className={`${botaoForte} w-full sm:w-auto`}>
+                        {andando ? <Loader2 className="w-4 h-4 animate-spin" /> : <PenLine className="w-4 h-4" />} {siteDoLead ? 'Usar no site deste lead' : 'Criar o site com estes textos'}
+                      </button>
+                      <p className="mt-2 text-[13px] text-slate-600">Abre no construtor para você conferir. Nada muda no ar até você salvar lá.</p>
+                    </div>
+                  </div>
+                )}
+
+                {r.opcoes?.length > 0 && (
+                  <div className="divide-y divide-slate-200 border-y border-slate-200">
+                    {r.opcoes.map((o, i) => (
+                      <div key={i} className="py-4 flex flex-col sm:flex-row sm:items-start gap-3 sm:gap-6">
+                        <div className="flex-1 min-w-0">
+                          <h3 className="text-[15px] font-bold text-slate-800">{o.nome}{o.valor && <span className="font-semibold text-slate-600"> · {o.valor}</span>}</h3>
+                          {o.para_quem && <p className="text-sm text-slate-600 mt-0.5">{o.para_quem}</p>}
+                          <ul className="mt-2 space-y-1 list-disc pl-5 marker:text-slate-400">{o.inclui.map((t, n) => <li key={n} className="text-sm leading-relaxed text-slate-700">{t}</li>)}</ul>
+                        </div>
+                        <button onClick={() => abrirProposta(o)} className={`${botaoClaro} shrink-0`}><FileText className="w-4 h-4" /> Montar proposta</button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {esp.id === 'critico' && site && (
+                  <button onClick={() => void abrirSite(site)} disabled={andando} className={botaoClaro}>
+                    {andando ? <Loader2 className="w-4 h-4 animate-spin" /> : <PenLine className="w-4 h-4" />} Abrir o site escolhido no construtor
+                  </button>
                 )}
 
                 {r.blocos.map(b => (

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { FileText, Plus, Trash2, Pencil, Clock, LayoutTemplate, Wand2, Sparkles, Info } from 'lucide-react';
 import { api } from '../services/api';
+import { useApp } from '../context/AppContext';
 import { TemplateEditor } from './TemplateEditor';
 import { CartaoDaMarca } from './CartaoDaMarca';
 import { DocumentBriefingModal } from './DocumentBriefingModal';
@@ -29,7 +30,11 @@ export const TemplateLibrary: React.FC<Props> = ({ kind, titulo, subtitulo, temp
   const [editandoTemplate, setEditandoTemplate] = useState<Template | null>(null);
   const [editandoDoc, setEditandoDoc] = useState<DocumentItem | null>(null);
   const [excluindo, setExcluindo] = useState<string | null>(null);
-  const [briefing, setBriefing] = useState(false);
+  const { propostaInicial, setPropostaInicial } = useApp() as any;
+  // veio da Equipe de IA com a opção escolhida: o pedido de proposta já abre preenchido
+  const [inicial, setInicial] = useState(kind === 'proposta' ? propostaInicial || null : null);
+  const [briefing, setBriefing] = useState(!!inicial);
+  useEffect(() => { if (kind === 'proposta' && propostaInicial) setPropostaInicial(null); }, [kind, propostaInicial, setPropostaInicial]);
   // O que a IA respondeu junto do texto: a logica que ela usou e o que
   // ficou para o usuario preencher. Fica visivel enquanto ele edita.
   const [notaDaIA, setNotaDaIA] = useState<DocumentAIResponse | null>(null);
@@ -224,9 +229,11 @@ export const TemplateLibrary: React.FC<Props> = ({ kind, titulo, subtitulo, temp
       {briefing && (
         <DocumentBriefingModal
           kind={kind}
-          onFechar={() => setBriefing(false)}
+          inicial={inicial}
+          onFechar={() => { setBriefing(false); setInicial(null); }}
           onPronto={doc => {
             setBriefing(false);
+            setInicial(null);
             setNotaDaIA(doc);
             // O documento gerado entra no editor como um modelo: os
             // [CAMPOS] que sobraram viram formulario, e o tema visual
