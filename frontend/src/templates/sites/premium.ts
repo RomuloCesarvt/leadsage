@@ -392,6 +392,8 @@ h1,h2,h3{text-transform:uppercase;font-stretch:112%;letter-spacing:-.01em}
 .cab h2{font-size:clamp(34px,5vw,62px);font-weight:900;margin:0;max-width:14ch}
 .cab p{max-width:420px;color:#52525b;margin:0}
 .grade{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;background:#e4e4e7;border:2px solid #e4e4e7}
+/* o último cartão ocupa o resto da linha: sobrava um buraco cinza com 4 ou 5 serviços */
+@media(min-width:861px){.grade>:last-child:nth-child(3n+1){grid-column:1/-1}.grade>:last-child:nth-child(3n+2){grid-column:span 2}}
 .item{background:#fff;padding:38px 32px;position:relative}
 .item .n{display:block;font-family:var(--fonte-t);font-weight:900;font-size:15px;color:var(--d);background:#111;padding:4px 8px;width:max-content;margin-bottom:16px;letter-spacing:.08em}
 .item h3{font-size:22px;font-weight:800;margin-bottom:10px;position:relative}
@@ -422,7 +424,7 @@ h1,h2,h3{text-transform:uppercase;font-stretch:112%;letter-spacing:-.01em}
 .ligue a.tel{display:inline-block;font-family:var(--fonte-t);font-weight:900;font-size:clamp(36px,7vw,84px);margin:8px 0 24px}
 .ligue .btn-1{background:#111;color:#fff}
 ${cssRodape('rp', '#09090b', '#a1a1aa')}${cssComum(d)}
-@media(max-width:860px){.topo-tel{display:none}.numeros .wrap,.grade,.sobre .wrap,.galeria-grade{grid-template-columns:1fr}
+@media(max-width:860px){.topo-tel{display:none}.capa{padding-bottom:190px}.numeros{margin-top:-24px}.numeros .wrap,.grade,.sobre .wrap,.galeria-grade{grid-template-columns:1fr}
   .num{border-right:0;border-bottom:1px solid rgba(255,255,255,.15)}}
 `, `
 <header class="topo"><div class="wrap">

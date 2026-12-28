@@ -200,15 +200,15 @@ export const cssMovimento = (): string => `
 html{scroll-behavior:smooth}
 /* título palavra por palavra */
 @keyframes palavra{from{opacity:0;filter:blur(14px);transform:translateY(.45em)}to{opacity:1;filter:blur(0);transform:none}}
-.pal,.let{display:inline-block;animation:palavra .9s var(--ease) both;animation-delay:calc(var(--i,0) * 70ms + .15s)}
+.pal,.let{display:inline-block;animation:palavra .7s var(--ease) both;animation-delay:calc(var(--i,0) * 45ms + .05s)}
 .let{animation-duration:.7s;animation-delay:calc(var(--i,0) * 38ms + .2s)}
 .pal-g{display:inline-block;white-space:nowrap}
 @keyframes sobe{from{opacity:0;transform:translateY(22px);filter:blur(6px)}to{opacity:1;transform:none;filter:none}}
-.entra{animation:sobe 1s var(--ease) both;animation-delay:calc(var(--d,0) * 120ms + .5s)}
+.entra{animation:sobe .7s var(--ease) both;animation-delay:calc(var(--d,0) * 80ms + .25s)}
 /* revelação ao rolar: onde não há suporte, o conteúdo só aparece */
-@keyframes rev{from{opacity:0;transform:translateY(44px) scale(.98);filter:blur(10px)}to{opacity:1;transform:none;filter:none}}
-@keyframes rev-l{from{opacity:0;transform:translateX(-60px);filter:blur(8px)}to{opacity:1;transform:none;filter:none}}
-@keyframes rev-r{from{opacity:0;transform:translateX(60px);filter:blur(8px)}to{opacity:1;transform:none;filter:none}}
+@keyframes rev{from{opacity:.45;transform:translateY(44px) scale(.98);filter:none}to{opacity:1;transform:none;filter:none}}
+@keyframes rev-l{from{opacity:.45;transform:translateX(-60px);filter:none}to{opacity:1;transform:none;filter:none}}
+@keyframes rev-r{from{opacity:.45;transform:translateX(60px);filter:none}to{opacity:1;transform:none;filter:none}}
 @supports (animation-timeline:view()){
   .rev{animation:rev linear both;animation-timeline:view();animation-range:entry 4% entry 52%}
   .rev-l{animation:rev-l linear both;animation-timeline:view();animation-range:entry 4% entry 52%}
@@ -236,8 +236,8 @@ html{scroll-behavior:smooth}
 @keyframes conta{from{--n:0}}
 .cont{counter-reset:n var(--n);font-variant-numeric:tabular-nums}
 .cont::after{content:counter(n)}
-@supports (animation-timeline:view()){.cont{animation:conta linear both;animation-timeline:view();animation-range:entry 10% entry 80%}}
-@supports not (animation-timeline:view()){.cont{animation:conta 2.2s var(--ease) both}}
+/* conta por tempo, não pela rolagem: preso à rolagem, uma captura da página inteira mostrava "0 avaliações" */
+.cont{animation:conta 1.6s var(--ease) both}
 /* brilho que passa pelo botão */
 @keyframes brilho{from{transform:translateX(-120%) skewX(-18deg)}to{transform:translateX(260%) skewX(-18deg)}}
 @media(prefers-reduced-motion:reduce){

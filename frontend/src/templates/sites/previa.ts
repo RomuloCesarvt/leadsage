@@ -9,6 +9,7 @@
  * Nada aqui inventa fato: sem número de clientes, prêmio, preço ou garantia (o banco do ramo só traz o que vale
  * para qualquer negócio daquele tipo).
  */
+import { arteDaCapa, ehArte } from './arte';
 import type { SiteData, SiteTemplate } from './base';
 import { resumirSemana } from './profissional';
 import { semearConteudo } from './semear';
@@ -73,7 +74,7 @@ export const dadosDoLead = (lead: any): SiteData => {
  * uma prévia quando a versão gravada nela é outra. Sem esta marca, todo site criado pelo Disparo era refeito de novo pelo servidor
  * ao preparar a mensagem (o dobro de tempo e de chamadas de IA).
  */
-export const MOTOR_VERSAO = '2026-11-12-celular-ritmo';
+export const MOTOR_VERSAO = '2026-12-28-atalhos-tom-da-pagina';
 
 const indiceEstavel = (texto: string, n: number): number => {
   let h = 0;
@@ -119,7 +120,7 @@ export const montarPrevia = (lead: any, fotos: string[] = [], preferido = '', an
     const d = dados as unknown as Record<string, unknown>;
     for (const k of CAMPOS_DO_SITE_ANTERIOR) {
       const novo = d[k]; const velho = (anterior as Record<string, unknown>)[k];
-      if ((novo === undefined || novo === null || novo === '') && velho !== undefined && velho !== null && velho !== '') d[k] = velho;
+      if ((novo === undefined || novo === null || novo === '') && velho !== undefined && velho !== null && velho !== '' && !ehArte(velho)) d[k] = velho;
     }
     if (!(dados.galeria || []).length && Array.isArray(anterior.galeria)) dados.galeria = anterior.galeria.filter(x => typeof x === 'string').slice(0, 4);
     if (!dados.depoimentos?.some(x => x.texto?.trim()) && Array.isArray(anterior.depoimentos)) dados.depoimentos = anterior.depoimentos;
@@ -136,6 +137,8 @@ export const montarPrevia = (lead: any, fotos: string[] = [], preferido = '', an
     dados.fotoSobre = dados.fotoSobre || urls[1] || urls[0];
     if (!(dados.galeria || []).length) dados.galeria = urls.slice(2, 6);
   }
+  // sem foto nenhuma: a capa ganha o desenho do ramo, em vez de ficar vazia (e sai sozinha quando aparecer foto de verdade)
+  if (!dados.capa) dados.capa = arteDaCapa(direcaoDeArte(efetivo, dados.empresa).segmento.id, dados.corPrimaria, dados.corDestaque);
   const ramo = efetivo;
   // ao atualizar um site que já existe, mantém o modelo dele, desde que ainda combine com o ramo
   const atual = preferido ? SITE_TEMPLATES.find(t => t.nome === preferido || t.id === preferido) : undefined;

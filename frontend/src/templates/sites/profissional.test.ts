@@ -121,7 +121,7 @@ for (const t of LAYOUTS_PREMIUM) {
   ok(`${t.nome}: texto do botão principal personalizado`, cta.includes('Quero meu orçamento'));
 }
 
-ok('layout escuro (Estúdio) recebe extras no tema escuro', LAYOUTS_PREMIUM.find(l => l.id === 'estudio')!.render(completo).includes('--sx-fundo:#0f1115'));
+ok('layout escuro (Estúdio) recebe extras no tema escuro', LAYOUTS_PREMIUM.find(l => l.id === 'estudio')!.render(completo).includes('--sx-fundo:#0d0c0b;--sx-alt:color-mix(in srgb,#0d0c0b 95%,#fff);--sx-texto:#f1f2f5'));
 ok('layout claro (Clínica) recebe extras no tema claro', LAYOUTS_PREMIUM.find(l => l.id === 'clinica')!.render(completo).includes('--sx-fundo:#ffffff'));
 
 console.log('\n--- banco de conteúdo em português ---');
@@ -154,7 +154,7 @@ for (const t of LAYOUTS_PREMIUM) {
 console.log('\n--- casamento de ramo ---');
 const CASOS: [string, string][] = [
   ['Padarias', 'padaria'], ['Pizzarias', 'restaurante'], ['Dentistas', 'odonto'], ['Clínicas Odontológicas', 'odonto'], ['Advogados', 'advocacia'],
-  ['Contadores', 'contabilidade'], ['Academias', 'academia'], ['Pet Shops', 'pet'], ['Salões de Beleza', 'estetica'], ['Barbearias', 'estetica'],
+  ['Contadores', 'contabilidade'], ['Academias', 'academia'], ['Pet Shops', 'pet'], ['Salões de Beleza', 'estetica'], ['Barbearias', 'barbearia'],
   ['Clínicas de Estética', 'estetica'], ['Oficinas mecânicas', 'oficina'], ['Imobiliárias', 'imobiliaria'], ['Psicólogos', 'psicologia'],
   ['Hotéis', 'turismo'], ['Pousadas', 'turismo'], ['Escolas de idiomas', 'educacao'], ['Eletricistas', 'servicos-residenciais'],
   ['Buffets', 'eventos'], ['Agropecuárias', 'agro'], ['Lojas de roupas', 'loja-moda'], ['Médicos', 'saude-medica'], ['Marcenarias', 'construcao'],

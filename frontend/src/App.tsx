@@ -28,6 +28,7 @@ import { ProposalsScreen } from './components/screens/ProposalsScreen';
 import { DashboardScreen } from './components/screens/DashboardScreen';
 import { AIOutreachScreen } from './components/screens/AIOutreachScreen';
 import { RoboScreen } from './components/screens/RoboScreen';
+import { EquipeScreen } from './components/screens/EquipeScreen';
 import { ContractsScreen } from './components/screens/ContractsScreen';
 import { CalculatorScreen } from './components/screens/CalculatorScreen';
 import { SiteBuilder } from './components/SiteBuilder';
@@ -88,6 +89,7 @@ const MainApp: React.FC = () => {
           {viewState === 'fila' && <FilaScreen />}
           {viewState === 'visitas' && ehEmpresa(user) && <VisitasScreen />}
           {viewState === 'robo' && <RoboScreen />}
+          {viewState === 'equipe' && <EquipeScreen />}
           {viewState === 'proposals' && <ProposalsScreen />}
           {viewState === 'contracts' && <ContractsScreen />}
           {viewState === 'calculator' && telaVale('calculator', user) && <CalculatorScreen />}

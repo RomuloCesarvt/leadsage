@@ -218,6 +218,7 @@ def _dados_do_lead(lead: Any) -> Dict[str, Any]:
         "instagram": ((getattr(lead, "socials", None).instagram if getattr(lead, "socials", None) else "") or ""),
         "bio": getattr(lead, "bio", "") or "",
         "identidade": getattr(lead, "identidade", None) or {},
+        "reviews_sample": getattr(lead, "reviews_sample", None) or [],
     }
 
 
@@ -244,6 +245,10 @@ def _contexto(d: Dict[str, Any]) -> str:
         linhas.append(f"- Descrição do Google: {d['google_description']}")
     if d.get("review_highlight"):
         linhas.append(f'- Cliente escreveu: "{d["review_highlight"]}"')
+    for r in (d.get("reviews_sample") or [])[:3]:
+        texto = str((r or {}).get("text") or "").strip()[:200]
+        if texto and texto != d.get("review_highlight") and float((r or {}).get("rating") or 0) >= 4:
+            linhas.append(f'- Outro cliente escreveu: "{texto}"')
     if d.get("opening_hours"):
         linhas.append(f"- Horário: {d['opening_hours']}")
     if d.get("price_level"):
@@ -312,7 +317,9 @@ sustente cada frase nos dados.
 RETORNO
 JSON puro, sem markdown, com estas chaves:
 - "categoria": como o negócio se apresenta, 2 a 4 palavras (ex.: "Padaria e confeitaria")
-- "slogan": frase de capa, no máximo 10 palavras, impactante e específica do ramo; NUNCA cite a cidade nem o nome da região nela (a cidade só vai no título da aba)
+- "slogan": frase de capa, no máximo 9 palavras, com um verbo e UMA imagem concreta do que acontece ali (objeto, gesto ou momento
+  que o cliente reconhece). Bom: "Pão quente às seis, café passado na hora". Ruim: "Qualidade que você merece". Teste: se couber na
+  fachada do concorrente, reescreva. NUNCA cite a cidade nem o nome da região nela (a cidade só vai no título da aba)
 - "sobre": 2 frases sobre o negócio, sem autoelogio genérico
 - "servicos": 4 a 6 objetos com "titulo" (até 4 palavras) e "descricao" (uma frase do que o cliente leva); só serviços coerentes com o ramo e com os dados
 - "diferenciais": 3 frases curtas de até 8 palavras, cada uma um motivo real de escolher esse lugar
@@ -326,6 +333,17 @@ JSON puro, sem markdown, com estas chaves:
 - "seo_titulo": título da aba, até 60 caracteres, com serviço e cidade
 - "seo_descricao": até 155 caracteres, convidativa e específica
 """
+
+
+# frase que serviria para qualquer negócio da rua: melhor o título do banco do ramo do que esta
+_SLOGAN_FRACO = re.compile(
+    r"\b(qualidade|excel[eê]ncia|compromisso|tradi[cç][aã]o e|inova[cç][aã]o|solu[cç][oõ]es|refer[eê]ncia em|voc[eê] merece|"
+    r"melhor (?:escolha|op[cç][aã]o|atendimento)|sua satisfa[cç][aã]o|confian[cç]a que|o melhor para voc[eê])\b", re.I)
+
+
+def slogan_forte(slogan: str) -> str:
+    """A frase de capa, ou vazio quando é genérica (a tela usa então um título do banco do ramo)."""
+    return "" if _SLOGAN_FRACO.search(slogan or "") else (slogan or "")
 
 
 def slogan_sem_cidade(slogan: str, cidade: str) -> str:
@@ -398,7 +416,7 @@ async def gerar_conteudo_de_site(
 
     return {
         "categoria": str(dados.get("categoria") or d.get("role") or "")[:60],
-        "slogan": slogan_sem_cidade(str(dados.get("slogan") or ""), d.get("city", ""))[:140],
+        "slogan": slogan_forte(slogan_sem_cidade(str(dados.get("slogan") or ""), d.get("city", "")))[:140],
         "sobre": str(dados.get("sobre") or "")[:600],
         "servicos": servicos,
         "diferenciais": [str(x)[:80] for x in (dados.get("diferenciais") or [])[:4] if str(x).strip()],

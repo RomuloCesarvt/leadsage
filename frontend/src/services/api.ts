@@ -1,3 +1,4 @@
+import type { DadosDaEquipe, RespostaDaEquipe } from '../lib/equipe';
 import type {
   DesempenhoPorSegmento,
   ReguaDeSeguimentos,
@@ -142,6 +143,11 @@ export const api = {
   async conhecimentoListar(): Promise<any> { return await fetchWithToken('/conhecimento'); },
   async conhecimentoAdicionar(titulo: string, texto: string): Promise<any> { return await fetchWithToken('/conhecimento', { method: 'POST', body: JSON.stringify({ titulo, texto }) }); },
   async conhecimentoApagar(id: string): Promise<any> { return await fetchWithToken(`/conhecimento/${encodeURIComponent(id)}`, { method: 'DELETE' }); },
+  // equipe de IA: dez especialistas que só devolvem texto (nada é enviado)
+  async equipe(): Promise<DadosDaEquipe> { return await fetchWithToken('/equipe'); },
+  async equipeConsultar(pedido: { agente: string; lead_id?: string; site_id?: string; texto?: string }): Promise<RespostaDaEquipe> {
+    return await fetchWithToken('/equipe/consultar', { method: 'POST', body: JSON.stringify(pedido) });
+  },
   // agente de chat
   async agenteEstado(): Promise<any> { return await fetchWithToken('/agente'); },
   async agenteMensagem(texto: string): Promise<any> { return await fetchWithToken('/agente/mensagem', { method: 'POST', body: JSON.stringify({ texto }) }); },

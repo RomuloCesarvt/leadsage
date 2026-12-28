@@ -4,7 +4,7 @@
  * Se uma tela ou um limite mudar, o teste (tutoriais.test.ts) confere as telas citadas; os números abaixo vêm do código.
  */
 export type TelaId =
-  | 'dashboard' | 'hero' | 'results' | 'workspace' | 'pipeline' | 'history' | 'ai-outreach' | 'conversas' | 'fila' | 'robo'
+  | 'dashboard' | 'hero' | 'results' | 'workspace' | 'pipeline' | 'history' | 'ai-outreach' | 'conversas' | 'fila' | 'robo' | 'equipe'
   | 'proposals' | 'contracts' | 'calculator' | 'create-site' | 'my-sites' | 'notifications' | 'settings' | 'subscription';
 
 export interface Tutorial {
@@ -21,7 +21,7 @@ export interface Tutorial {
 export interface CategoriaDeTutorial { id: string; titulo: string; descricao: string; tutoriais: Tutorial[] }
 
 export const TELAS_VALIDAS: TelaId[] = [
-  'dashboard', 'hero', 'results', 'workspace', 'pipeline', 'history', 'ai-outreach', 'conversas', 'fila', 'robo',
+  'dashboard', 'hero', 'results', 'workspace', 'pipeline', 'history', 'ai-outreach', 'conversas', 'fila', 'robo', 'equipe',
   'proposals', 'contracts', 'calculator', 'create-site', 'my-sites', 'notifications', 'settings', 'subscription',
 ];
 
@@ -262,6 +262,24 @@ export const CATEGORIAS: CategoriaDeTutorial[] = [
           'Se você responder pelo celular ou pela tela de Conversas, o robô pausa nessa conversa e só volta quando você o ligar de novo nela.',
           'Se a IA ficar indisponível, o robô avisa na conversa ("responda você") em vez de ficar calado.',
         ],
+      },
+    ],
+  },
+  {
+    id: 'equipe',
+    titulo: 'Equipe de IA',
+    descricao: 'Dez especialistas para pensar junto com você.',
+    tutoriais: [
+      {
+        id: 'equipe-de-ia', titulo: 'Consultar um especialista', tempo: '2 min', tela: 'equipe', telaRotulo: 'Abrir Equipe de IA',
+        resumo: 'Cada especialista faz uma coisa: escolher quem chamar, escrever, responder objeção, conferir um site ou ler o seu funil.',
+        passos: [
+          'Abra Equipe de IA no menu e toque no especialista que resolve o que você precisa agora.',
+          'Escolha o lead ou o site, ou cole o texto, quando ele pedir.',
+          'Toque em Consultar, leia a resposta e ajuste o que quiser.',
+          'Use Copiar ou Abrir no WhatsApp: a mensagem vai pronta e é você quem envia.',
+        ],
+        dicas: ['Cada consulta que dá certo usa 1 da mesma cota diária do agente de chat.', 'Um aviso amarelo mostra preço ou prazo que não estava nos seus dados: confira antes de usar.'],
       },
     ],
   },

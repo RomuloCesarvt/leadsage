@@ -22,7 +22,8 @@ import {
   Bot,
   ListChecks,
   MessagesSquare,
-  CalendarCheck
+  CalendarCheck,
+  Sparkles
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { Logo } from './Logo';
@@ -85,6 +86,7 @@ export const Sidebar: React.FC<{ isOpen: boolean; toggleSidebar: () => void }> =
         {/* Ferramentas de Vendas Section */}
         <div className="space-y-1">
           <p className="px-3 mb-2 text-[10px] font-bold uppercase tracking-widest text-slate-400">Ferramentas de Vendas</p>
+          <NavItem id="equipe" icon={Sparkles} label="Equipe de IA" />
           <NavItem id="ai-outreach" icon={MessageSquare} label="IA de Abordagem" />
           <NavItem id="conversas" icon={MessagesSquare} label="Conversas" />
           <NavItem id="fila" icon={ListChecks} label="Fila de envio" />

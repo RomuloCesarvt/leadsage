@@ -15,6 +15,7 @@ export const Header: React.FC<{ toggleSidebar: () => void }> = ({ toggleSidebar 
       case 'workspace': return 'Meus Leads';
       case 'pipeline': return 'Pipeline de Vendas';
       case 'conversas': return 'Conversas';
+      case 'equipe': return 'Equipe de IA';
       case 'fila': return 'Fila de envio';
       case 'history': return 'Histórico de Buscas';
       case 'ai-outreach': return 'IA de Abordagem';

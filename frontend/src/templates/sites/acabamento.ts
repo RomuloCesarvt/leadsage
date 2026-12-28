@@ -19,6 +19,10 @@ body{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-r
 p,li,a,blockquote,address,dd,dt,figcaption,summary,label{overflow-wrap:anywhere}
 h1,h2,h3,h4{overflow-wrap:break-word;hyphens:auto}
 img,svg,video,iframe,table{max-width:100%}
+/* as iniciais da marca ficam numa linha só dentro do quadradinho (o "CS" virava "C" em cima de "S") */
+[class*="iniciais"]{white-space:nowrap;overflow-wrap:normal;word-break:normal;font-size:16px!important;line-height:1;letter-spacing:0;flex:none;align-items:center!important;justify-content:center;margin:0!important}
+/* no papel nada depende de rolagem para aparecer */
+@media print{*,*::before,*::after{animation:none!important}.ac-rev{opacity:1!important;transform:none!important}}
 @media(max-width:700px){
   /* título de capa grande demais quebrava palavra no meio ("TRANSPARÊN-CIA"): no celular a capa tem tamanho de celular */
   h1{font-size:clamp(30px,9vw,52px)!important;line-height:1.08!important}

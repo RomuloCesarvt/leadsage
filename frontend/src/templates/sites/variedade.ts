@@ -103,9 +103,14 @@ export const individualizar = (dados: SiteData, lead: any, temCopia = false): Si
   const saida: SiteData = { ...dados };
   const desc = txt(lead?.google_description, 420) || txt(lead?.identidade?.descricao, 420);
   if (!temCopia && desc.length >= 60 && /[a-zà-ú]{4,}/i.test(desc) && !/^https?:/i.test(desc)) saida.sobre = desc;
-  const avaliacao = txt(lead?.review_highlight, 240);
-  if (avaliacao.length >= 30 && !(dados.depoimentos || []).some(d => (d.texto || '').trim())) {
-    saida.depoimentos = [{ texto: avaliacao, autor: 'Cliente, em avaliação no Google' }];
+  // avaliações de verdade, do Google: o destaque e as outras boas da amostra (até 3), nunca uma reclamação
+  const boas = (Array.isArray(lead?.reviews_sample) ? lead.reviews_sample : []).filter((r: any) => Number(r?.rating) >= 5).map((r: any) => txt(r?.text, 240));
+  const reais: string[] = [];
+  for (const t of [txt(lead?.review_highlight, 240), ...boas]) {
+    if (t.length >= 30 && !reais.some(r => r.startsWith(t.slice(0, 40)) || t.startsWith(r.slice(0, 40)))) reais.push(t);
+  }
+  if (reais.length && !(dados.depoimentos || []).some(d => (d.texto || '').trim())) {
+    saida.depoimentos = reais.slice(0, 3).map(texto => ({ texto, autor: 'Cliente, em avaliação no Google' }));
   }
   if (temCopia) return saida;
   if ((saida.servicos || []).length > 4) saida.servicos = combinar(saida.servicos || [], `${chave}|serv`, 4, 6);

@@ -1606,7 +1606,7 @@ async def agente_mensagem(body: AgenteMensagem, user: dict = Depends(usuario_do_
 
     def llm(prompt: str):
         ai_client.PRAZO_DA_IA_S.set(24.0)
-        return ai_client.gerar_json(ai_client.build_client(settings.GEMINI_API_KEY), prompt, obrigatorias=["fala"], tentativas=2, prazo=30, rapido=True, max_tokens=700)
+        return ai_client.gerar_json(ai_client.build_client(settings.GEMINI_API_KEY), prompt, obrigatorias=["fala"], tentativas=2, prazo=time.monotonic() + 30, rapido=True, max_tokens=700)
 
     r = await mod.conversar(_espaco(user), body.texto, plano, total, llm, f, user.get("uid") or "")
     if r.get("sem_cota"):
@@ -3285,8 +3285,9 @@ def get_suggested_niches():
     ]
 
 
-from app import admin_painel, nuvem_auth  # noqa: E402
+from app import admin_painel, equipe, nuvem_auth  # noqa: E402
 app.include_router(admin_painel.router)
+app.include_router(equipe.router)
 
 
 from app import spa  # noqa: E402

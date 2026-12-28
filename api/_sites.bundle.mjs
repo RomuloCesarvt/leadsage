@@ -63,19 +63,19 @@ var linkInstagram = (valor) => {
   if (valor.startsWith("http")) return valor;
   return `https://instagram.com/${valor.replace(/^@/, "")}`;
 };
-var ajustarCor = (hex, quantidade) => {
-  const limpo = (hex || "#2563eb").replace("#", "");
+var ajustarCor = (hex2, quantidade) => {
+  const limpo = (hex2 || "#2563eb").replace("#", "");
   const cheio = limpo.length === 3 ? limpo.split("").map((c) => c + c).join("") : limpo;
   const num2 = parseInt(cheio, 16);
-  if (Number.isNaN(num2)) return hex;
+  if (Number.isNaN(num2)) return hex2;
   const ajusta = (canal) => Math.max(0, Math.min(255, Math.round(canal + quantidade)));
   const r = ajusta(num2 >> 16 & 255);
   const g = ajusta(num2 >> 8 & 255);
   const b = ajusta(num2 & 255);
   return `#${(r << 16 | g << 8 | b).toString(16).padStart(6, "0")}`;
 };
-var corDoTexto = (hex) => {
-  const limpo = (hex || "#2563eb").replace("#", "");
+var corDoTexto = (hex2) => {
+  const limpo = (hex2 || "#2563eb").replace("#", "");
   const cheio = limpo.length === 3 ? limpo.split("").map((c) => c + c).join("") : limpo;
   const num2 = parseInt(cheio, 16);
   if (Number.isNaN(num2)) return "#ffffff";
@@ -258,14 +258,14 @@ figure:hover img{transform:scale(1.04)}
 `;
 
 // src/templates/sites/profissional.ts
-var paraRgb = (hex) => {
-  const limpo = (hex || "#000000").replace("#", "");
+var paraRgb = (hex2) => {
+  const limpo = (hex2 || "#000000").replace("#", "");
   const cheio = limpo.length === 3 ? limpo.split("").map((c) => c + c).join("") : limpo.padEnd(6, "0");
   const n = parseInt(cheio.slice(0, 6), 16);
   return Number.isNaN(n) ? [0, 0, 0] : [n >> 16 & 255, n >> 8 & 255, n & 255];
 };
-var luminancia = (hex) => {
-  const [r, g, b] = paraRgb(hex).map((v) => {
+var luminancia = (hex2) => {
+  const [r, g, b] = paraRgb(hex2).map((v) => {
     const c = v / 255;
     return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
   });
@@ -282,13 +282,13 @@ var garantirContraste = (cor, fundo = "#ffffff", minimo = 4.5) => {
   for (let i = 0; i < 40 && razaoDeContraste(atual, fundo) < minimo; i++) atual = ajustarCor(atual, passo);
   return atual;
 };
-var marcaLegivel = (hex) => {
-  if (Math.max(razaoDeContraste(hex, "#ffffff"), razaoDeContraste(hex, "#111827")) >= 4.5) return hex;
-  let atual = hex;
+var marcaLegivel = (hex2) => {
+  if (Math.max(razaoDeContraste(hex2, "#ffffff"), razaoDeContraste(hex2, "#111827")) >= 4.5) return hex2;
+  let atual = hex2;
   for (let i = 0; i < 40 && razaoDeContraste(atual, "#ffffff") < 4.5; i++) atual = ajustarCor(atual, -6);
   return atual;
 };
-var letraSobre = (hex) => razaoDeContraste(hex, "#ffffff") >= razaoDeContraste(hex, "#111827") ? "#ffffff" : "#111827";
+var letraSobre = (hex2) => razaoDeContraste(hex2, "#ffffff") >= razaoDeContraste(hex2, "#111827") ? "#ffffff" : "#111827";
 var escalaFluida = () => {
   const linhas = [];
   for (let n = -2; n <= 5; n++) {
@@ -470,6 +470,67 @@ var prepararDados = (d) => {
     horario: estiloGoogle ? resumirSemana(linhas) : String(d.horario || "").trim(),
     telefone: telefoneLegivel(d.telefone)
   };
+};
+
+// src/templates/sites/arte.ts
+var DESENHOS = {
+  tesoura: '<circle cx="110" cy="310" r="52"/><circle cx="290" cy="310" r="52"/><path d="M142 269 268 40M258 269 132 40"/><path d="M200 164v.1"/>',
+  prato: '<circle cx="210" cy="200" r="120"/><circle cx="210" cy="200" r="76"/><path d="M48 60v90a22 22 0 0 0 44 0V60M70 60v280M372 340V60c-34 20-40 90-34 140h34"/>',
+  pao: '<path d="M60 250c0-90 62-150 140-150s140 60 140 150c0 34-26 50-54 50H114c-28 0-54-16-54-50z"/><path d="M130 150l28 70M190 130l22 80M250 142l16 70"/>',
+  dente: '<path d="M200 96c-30-26-110-34-122 40-8 56 22 84 30 132 6 40 14 76 38 76 28 0 20-92 54-92s26 92 54 92c24 0 32-36 38-76 8-48 38-76 30-132-12-74-92-66-122-40z"/><path d="M200 96c14 12 30 18 46 18"/>',
+  folha: '<path d="M200 360V150"/><path d="M200 230C110 230 70 170 66 90c86 0 134 50 134 140zM200 180c0-86 46-134 134-140 0 86-46 140-134 140z"/>',
+  balanca: '<path d="M200 50v290M130 340h140M80 100h240"/><path d="M80 100 34 220h92zM320 100l-46 120h92z"/><path d="M34 220a46 34 0 0 0 92 0M274 220a46 34 0 0 0 92 0"/>',
+  casa: '<path d="M50 200 200 70l150 130"/><path d="M90 170v170h220V170"/><path d="M165 340V240h70v100M120 215h30M250 215h30"/>',
+  engrenagem: '<circle cx="200" cy="200" r="54"/><circle cx="200" cy="200" r="104"/><path d="M200 96V50M200 350v-46M96 200H50M350 200h-46M126 126 94 94M306 306l-32-32M274 126l32-32M94 306l32-32"/>',
+  halter: '<path d="M130 200h140"/><rect x="92" y="110" width="38" height="180" rx="12"/><rect x="270" y="110" width="38" height="180" rx="12"/><rect x="54" y="145" width="38" height="110" rx="12"/><rect x="308" y="145" width="38" height="110" rx="12"/>',
+  pata: '<ellipse cx="96" cy="180" rx="32" ry="42"/><ellipse cx="160" cy="108" rx="34" ry="46"/><ellipse cx="240" cy="108" rx="34" ry="46"/><ellipse cx="304" cy="180" rx="32" ry="42"/><path d="M200 190c-54 0-96 52-96 98 0 34 28 48 54 42 28-8 56-8 84 0 26 6 54-8 54-42 0-46-42-98-96-98z"/>',
+  livro: '<path d="M200 110c-40-30-100-34-150-24v220c50-10 110-6 150 24 40-30 100-34 150-24V86c-50-10-110-6-150 24zM200 110v220"/><path d="M90 140c24-2 48 2 70 10M90 190c24-2 48 2 70 10M310 140c-24-2-48 2-70 10M310 190c-24-2-48 2-70 10"/>',
+  cruz: '<path d="M150 60h100v90h90v100h-90v90H150v-90H60V150h90z"/>',
+  joia: '<path d="M120 80h160l70 90-150 180L50 170z"/><path d="M50 170h300M120 80l40 90 40 180 40-180 40-90M160 170l40-90 40 90"/>',
+  tela: '<rect x="50" y="80" width="300" height="200" rx="16"/><path d="M150 340h100M200 280v60M120 220l50-50 40 34 70-74"/>',
+  mapa: '<path d="M200 350C130 262 96 214 96 160a104 104 0 0 1 208 0c0 54-34 102-104 190z"/><circle cx="200" cy="160" r="40"/>',
+  festa: '<path d="M80 340 150 150l110 110z"/><path d="M200 130c10-40-10-60-20-80M240 170c40-10 50-50 90-40M270 220c30 10 50-10 80 10"/><path d="M280 80v.1M330 180v.1M230 70v.1"/>',
+  carro: '<path d="M50 250v-40c0-16 12-24 26-28l40-10 36-52c8-12 20-18 34-18h70c16 0 30 8 38 22l28 48 16 4c14 4 22 14 22 28v46z"/><circle cx="120" cy="260" r="34"/><circle cx="288" cy="260" r="34"/><path d="M130 172h170M216 104v68"/>',
+  gota: '<path d="M200 50c60 80 110 136 110 196a110 110 0 0 1-220 0c0-60 50-116 110-196z"/><path d="M140 250a60 60 0 0 0 60 58"/>',
+  sacola: '<path d="M90 140h220l24 210H66z"/><path d="M145 170v-50a55 55 0 0 1 110 0v50"/>'
+};
+var POR_SEGMENTO = {
+  pet: "pata",
+  doces: "pao",
+  comida: "prato",
+  barbearia: "tesoura",
+  estetica: "folha",
+  odonto: "dente",
+  mente: "folha",
+  saude: "cruz",
+  juridico: "balanca",
+  imoveis: "casa",
+  arquitetura: "casa",
+  oficina: "engrenagem",
+  fitness: "halter",
+  educacao: "livro",
+  moda: "joia",
+  natureza: "folha",
+  tecnologia: "tela",
+  turismo: "mapa",
+  eventos: "festa",
+  veiculos: "carro",
+  financeiro: "tela",
+  limpeza: "gota",
+  mercado: "sacola"
+};
+var escura = (cor) => {
+  let c = cor;
+  for (let i = 0; i < 30 && luminancia(c) > 0.09; i++) c = ajustarCor(c, -10);
+  return c;
+};
+var hex = (c, padrao) => /^#[0-9a-f]{6}$/i.test(c || "") ? c : padrao;
+var ehArte = (v) => typeof v === "string" && v.startsWith("data:image/svg+xml");
+var arteDaCapa = (segmento, primaria, destaque) => {
+  const base = escura(hex(primaria, "#1f2937")), d = hex(destaque, "#c8873a");
+  const obj = DESENHOS[POR_SEGMENTO[segmento] || ""] || "";
+  const svg2 = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1200" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="f" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${ajustarCor(base, -18)}"/><stop offset="1" stop-color="${ajustarCor(base, 34)}"/></linearGradient><radialGradient id="l" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="${d}" stop-opacity=".55"/><stop offset="1" stop-color="${d}" stop-opacity="0"/></radialGradient></defs><rect width="1600" height="1200" fill="url(#f)"/><circle cx="1010" cy="560" r="620" fill="url(#l)"/><g fill="none" stroke="${d}" stroke-opacity=".28" stroke-width="2"><circle cx="960" cy="600" r="380"/><circle cx="960" cy="600" r="500"/><circle cx="960" cy="600" r="640"/></g><circle cx="960" cy="600" r="300" fill="${ajustarCor(base, 22)}"/>` + (obj ? `<g transform="translate(730 370) scale(1.15)" fill="${d}" fill-opacity=".14" stroke="${d}" stroke-width="9" stroke-linecap="round" stroke-linejoin="round">${obj}</g>` : "") + `</svg>`;
+  return `data:image/svg+xml;base64,${btoa(svg2)}`;
 };
 
 // src/templates/sites/conteudo-nichos.ts
@@ -662,9 +723,9 @@ var BANCO = [
   },
   {
     id: "estetica",
-    nome: "Est\xE9tica, sal\xE3o e barbearia",
+    nome: "Est\xE9tica e sal\xE3o",
     prioritario: true,
-    chaves: ["estetic", "salao de beleza", "salao de noiva", "tatuador", "salao unissex", "salao feminino", "salao masculino", "barbearia", "barbeiro", "manicure", "cabeleir", "beleza", "sobrancelha", "depila", "spa", "massag", "cilios", "unhas", "maquiador", "micropigment", "podolog", "tatuag", "piercing", "bronzeamento", "extensao capilar", "tricolog", "escovaria"],
+    chaves: ["estetic", "salao de beleza", "salao de noiva", "tatuador", "salao unissex", "salao feminino", "manicure", "cabeleir", "beleza", "sobrancelha", "depila", "spa", "massag", "cilios", "unhas", "maquiador", "micropigment", "podolog", "tatuag", "piercing", "bronzeamento", "extensao capilar", "tricolog", "escovaria"],
     schema: "BeautySalon",
     layout: "ritual",
     paleta: { primaria: "#8a3f5d", destaque: "#d9a35b" },
@@ -685,6 +746,33 @@ var BANCO = [
     passos: [I("Escolha o servi\xE7o", "Veja as op\xE7\xF5es abaixo ou tire d\xFAvidas pelo WhatsApp."), I("Agende", "Combine o melhor dia e hor\xE1rio."), I("Aproveite", "Venha relaxar e sair se sentindo bem.")],
     faq: [P("Como agendo?", "Pelo WhatsApp: informe o servi\xE7o e o melhor dia e hor\xE1rio."), P("Preciso confirmar o hor\xE1rio?", "Confirmamos pelo WhatsApp um pouco antes do atendimento."), P("Voc\xEAs atendem noivas e eventos?", "Chame no WhatsApp para combinar data e servi\xE7os."), P("Quais as formas de pagamento?", "Consulte pelo WhatsApp as formas aceitas."), P("Posso remarcar?", "Pode. Avise com anteced\xEAncia pelo WhatsApp.")],
     imagens: ["sal\xE3o de beleza", "barbearia", "beauty salon", "barber shop"]
+  },
+  {
+    // tinha o texto do salão de beleza ("você é atendida", manicure, noivas): numa barbearia isso queima a prévia na primeira leitura
+    id: "barbearia",
+    nome: "Barbearia",
+    prioritario: true,
+    chaves: ["barbearia", "barbeiro", "barber", "salao masculino"],
+    schema: "BarberShop",
+    layout: "estudio",
+    paleta: { primaria: "#262626", destaque: "#c8873a" },
+    cta: { principal: "Agendar corte", secundario: "Ver servi\xE7os" },
+    etiqueta: "Hora marcada na cadeira",
+    titulos: ["Corte na r\xE9gua, barba no capricho", "Sente na cadeira e saia renovado", "Seu corte em dia, sem fila"],
+    subtitulo: "Corte, barba e acabamento com hora marcada pelo WhatsApp.",
+    sobre: "Cadeira boa, conversa boa e navalha afiada. Aqui o corte \xE9 combinado antes e o acabamento \xE9 conferido no espelho.",
+    servicos: [
+      S("Corte masculino", "Tesoura ou m\xE1quina, do cl\xE1ssico ao degrad\xEA, do jeito que voc\xEA combinar."),
+      S("Barba na navalha", "Toalha quente, desenho e acabamento."),
+      S("Corte e barba", "Os dois no mesmo hor\xE1rio, para resolver de uma vez."),
+      S("Acabamento", "Pezinho e contorno para manter o corte em dia."),
+      S("Sobrancelha masculina", "Limpeza discreta, sem perder a naturalidade."),
+      S("Corte infantil", "Paci\xEAncia e cuidado com os pequenos.")
+    ],
+    diferenciais: [I("Hora marcada", "Voc\xEA chega e a cadeira \xE9 sua."), I("Corte combinado antes", "Mostre a refer\xEAncia e acerte os detalhes."), I("Material preparado", "L\xE2mina e ferramentas prontas para cada cliente."), I("Sem enrola\xE7\xE3o", "Agenda direto no WhatsApp.")],
+    passos: [I("Escolha o servi\xE7o", "Corte, barba ou os dois."), I("Marque o hor\xE1rio", "Pelo WhatsApp, no dia que der para voc\xEA."), I("Sente na cadeira", "Mostre a refer\xEAncia e deixe com a gente.")],
+    faq: [P("Precisa marcar hor\xE1rio?", "O melhor \xE9 marcar pelo WhatsApp, assim a cadeira fica reservada para voc\xEA."), P("Posso levar uma foto de refer\xEAncia?", "Pode, e ajuda bastante. Mostre antes de come\xE7ar."), P("Atendem crian\xE7as?", "Confirme pelo WhatsApp os hor\xE1rios para corte infantil."), P("Quais as formas de pagamento?", "Consulte pelo WhatsApp as formas aceitas."), P("Posso remarcar?", "Pode. Avise com anteced\xEAncia pelo WhatsApp.")],
+    imagens: ["barbearia", "barber shop", "barber", "beard"]
   },
   {
     id: "academia",
@@ -1315,6 +1403,7 @@ var SOBRE_COMPLEMENTO = {
   fisioterapia: "Agende uma avalia\xE7\xE3o e conte onde d\xF3i e o que voc\xEA quer voltar a fazer.",
   odonto: "Agende uma avalia\xE7\xE3o e tire todas as d\xFAvidas antes de come\xE7ar.",
   psicologia: "O ritmo \xE9 o seu. Se fizer sentido, mande uma mensagem e conversamos sem compromisso.",
+  barbearia: "Chame no WhatsApp e escolha o seu hor\xE1rio.",
   estetica: "Escolha o servi\xE7o, marque o hor\xE1rio e venha relaxar.",
   academia: "Pe\xE7a uma aula experimental e conhe\xE7a o espa\xE7o.",
   advocacia: "O primeiro contato serve para entender a sua situa\xE7\xE3o e explicar as possibilidades.",
@@ -1935,7 +2024,10 @@ var partirSobre = (d, capaPadrao, sobrePadrao) => {
 };
 var fotos = (d) => (d.galeria || []).map(urlImagem).filter(Boolean).slice(0, 6);
 var fundoFoto = (src, cor, veu = "rgba(0,0,0,.35),rgba(0,0,0,.7)") => src ? `background-image:linear-gradient(180deg,${veu}),url('${src}');background-size:cover;background-position:center` : `background-image:radial-gradient(circle at 20% 20%,${ajustarCor(cor, 50)} 0%,transparent 45%),linear-gradient(135deg,${cor},${ajustarCor(cor, -60)})`;
-var iniciais = (empresa) => esc(empresa.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]).join("").toUpperCase() || "?");
+var iniciais = (empresa) => (
+  // "Moraes & Prado" é MP, não "M&"; "Pão da Vila" é PV, não "PD"
+  esc((empresa.match(/[\p{L}\p{N}]+/gu) || []).filter((p, i) => i === 0 || !/^(de|da|do|das|dos|e|a|o)$/i.test(p)).slice(0, 2).map((p) => Array.from(p)[0]).join("").toUpperCase() || "?")
+);
 var logo = (d, classe = "logo") => {
   const src = urlImagem(d.logo);
   return src ? `<img class="${classe}-img" src="${src}" alt="${esc(d.empresa)}">` : `<span class="${classe}-iniciais">${iniciais(d.empresa)}</span>`;
@@ -2036,12 +2128,20 @@ var cssRodape = (classe = "rp", fundo = "#0e1014", texto = "#c6cad3") => `
 var ICONES_DIF = [ICONES.escudo, ICONES.relogio, ICONES.estrela, ICONES.coracao, ICONES.check, ICONES.brilho];
 var aparece = (d, id) => d.secoes?.[id] !== false;
 var itens = (lista, max = 6) => (lista || []).filter((i) => (i.titulo || "").trim() && (i.texto || "").trim()).slice(0, max);
+var atalhosDeServico = (d) => {
+  const zap = linkZap(d);
+  const nomes = [...new Set(servicosValidos(d).map((s) => s.titulo.trim()).filter(Boolean))];
+  if (!zap || nomes.length < 3) return "";
+  const base = zap.split("?")[0];
+  return `<ul class="sx-atalhos">${nomes.map((n) => `<li><a href="${base}?text=${encodeURIComponent(`Ol\xE1! Vim pelo site da ${d.empresa} e quero saber sobre: ${n}.`)}" target="_blank" rel="noopener">${esc(n)}${ICONES.seta}</a></li>`).join("")}</ul>`;
+};
 var secoesQueEntram = (d, jaTem) => {
   const tem2 = (id) => jaTem.includes(`id="${id}"`);
   const saida = [];
   if (aparece(d, "diferenciais") && itens(d.diferenciais).length && !tem2("diferenciais")) saida.push("diferenciais");
   if (aparece(d, "passos") && itens(d.passos, 4).length && !tem2("passos")) saida.push("passos");
   if (aparece(d, "faq") && (d.faq || []).some((p) => p.pergunta?.trim() && p.resposta?.trim()) && !tem2("faq")) saida.push("faq");
+  if (aparece(d, "ctaFinal") && tem2("chamada") && !tem2("pedido") && atalhosDeServico(d)) saida.push("pedido");
   if (aparece(d, "ctaFinal") && (linkTel(d) || d.whatsapp || d.telefone) && !tem2("chamada")) saida.push("ctaFinal");
   return saida;
 };
@@ -2075,17 +2175,25 @@ var secoesExtras = (d, jaTem) => {
   <div class="sx-lista">${perguntas.map((p) => `<details><summary>${esc(p.pergunta)}</summary><div><p>${esc(p.resposta)}</p></div></details>`).join("")}</div>
 </div></section>`);
   }
+  if (entram.includes("pedido")) {
+    partes.push(`<section class="${caixa("sx-ped")}" id="pedido"><div class="wrap">
+  <div class="sx-cab"><h2>O que voc\xEA precisa hoje?</h2><p>Toque no servi\xE7o: o WhatsApp abre com a mensagem pronta.</p></div>
+  ${atalhosDeServico(d)}
+</div></section>`);
+  }
   if (entram.includes("ctaFinal")) {
+    const atalhos = atalhosDeServico(d);
     const tel = linkTel(d), mapa = linkMapa(d);
     partes.push(`<section class="sx sx-cta" id="chamada"><div class="wrap"><div class="sx-cta-in">
-  <h2>Pronto para come\xE7ar?</h2><p>Chame no WhatsApp e conte o que voc\xEA precisa.</p>
+  <h2>${atalhos ? "O que voc\xEA precisa hoje?" : "Pronto para come\xE7ar?"}</h2><p>${atalhos ? "Toque no servi\xE7o: o WhatsApp abre com a mensagem pronta." : "Chame no WhatsApp e conte o que voc\xEA precisa."}</p>
+  ${atalhos}
   <div class="sx-cta-btns">${ctaPrincipal(d, "Falar no WhatsApp", "sx-btn sx-btn-1")}${tel ? `<a class="sx-btn sx-btn-2" href="${tel}">${ICONES.tel}Ligar agora</a>` : mapa ? `<a class="sx-btn sx-btn-2" href="${mapa}" target="_blank" rel="noopener">${ICONES.mapa}Como chegar</a>` : ""}</div>
 </div></div></section>`);
   }
   return { cedo, resto: partes.join("\n") };
 };
-var cssExtras = (escuro = false) => `
-:root{${escuro ? "--sx-fundo:#0f1115;--sx-alt:#14171c;--sx-texto:#eef0f4;--sx-suave:#a9b0bd;--sx-card:#181c23;--sx-borda:rgba(255,255,255,.1);--sx-icone:var(--d)" : "--sx-fundo:#ffffff;--sx-alt:#f5f6f8;--sx-texto:#1b1f27;--sx-suave:#566070;--sx-card:#ffffff;--sx-borda:#e4e8ee;--sx-icone:var(--p-texto)"};--sx-raio:18px}
+var cssExtras = (escuro = false, fundo = "") => `
+:root{${fundo ? escuro ? `--sx-fundo:${fundo};--sx-alt:color-mix(in srgb,${fundo} 95%,#fff);--sx-texto:#f1f2f5;--sx-suave:#b4bac6;--sx-card:color-mix(in srgb,${fundo} 92%,#fff);--sx-borda:rgba(255,255,255,.12);--sx-icone:var(--d)` : `--sx-fundo:${fundo};--sx-alt:color-mix(in srgb,${fundo} 95%,var(--p));--sx-texto:#1b1f27;--sx-suave:#4c5461;--sx-card:color-mix(in srgb,${fundo} 35%,#fff);--sx-borda:color-mix(in srgb,${fundo} 84%,var(--p));--sx-icone:var(--p-texto)` : escuro ? "--sx-fundo:#0f1115;--sx-alt:#14171c;--sx-texto:#eef0f4;--sx-suave:#a9b0bd;--sx-card:#181c23;--sx-borda:rgba(255,255,255,.1);--sx-icone:var(--d)" : "--sx-fundo:#ffffff;--sx-alt:#f5f6f8;--sx-texto:#1b1f27;--sx-suave:#566070;--sx-card:#ffffff;--sx-borda:#e4e8ee;--sx-icone:var(--p-texto)"};--sx-raio:18px}
 .sx{padding:clamp(64px,9vw,112px) 0;background:var(--sx-fundo);color:var(--sx-texto)}
 .sx-alt{background:var(--sx-alt)}
 .sx-cab{max-width:680px;margin:0 auto clamp(36px,5vw,60px);text-align:center}
@@ -2093,9 +2201,12 @@ var cssExtras = (escuro = false) => `
 .sx-cab h2{margin:0 0 14px;font-size:var(--t4);letter-spacing:-.02em}
 .sx-cab p:not(.sx-pre){margin:0;color:var(--sx-suave);font-size:var(--t1)}
 .sx-grade{list-style:none;margin:0;padding:0;display:grid;gap:20px;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))}
-.sx-grade li{padding:30px;border:1px solid var(--sx-borda);border-radius:var(--sx-raio);background:var(--sx-card)}
+.sx-grade li{padding:28px 24px;border:1px solid var(--sx-borda);border-radius:var(--sx-raio);background:var(--sx-card)}
 .sx-ic{display:grid;place-items:center;width:48px;height:48px;margin-bottom:20px;border-radius:14px;background:color-mix(in srgb,var(--sx-icone) 12%,transparent);color:var(--sx-icone)}
 .sx-grade h3,.sx-passos h3{margin:0 0 8px;font-size:var(--t2)}
+/* quatro cart\xF5es lado a lado: com o t\xEDtulo grande, "Atendimento" e "Acompanhamento" partiam no meio da palavra */
+.sx-grade h3{font-size:clamp(1.05rem,1.3vw,1.18rem);line-height:1.25}
+.sx-grade li{min-width:0}
 .sx-grade p,.sx-passos p{margin:0;color:var(--sx-suave)}
 .sx-passos{list-style:none;margin:0;padding:0;counter-reset:passo;display:grid;gap:24px;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr))}
 .sx-passos li{position:relative;padding:28px 28px 28px 0}
@@ -2112,6 +2223,12 @@ var cssExtras = (escuro = false) => `
 .sx-cta-in{background:var(--p);color:var(--sobre-p);border-radius:calc(var(--sx-raio) + 10px);padding:clamp(40px,6vw,72px) clamp(24px,5vw,64px);text-align:center}
 .sx-cta-in h2{margin:0 0 10px;font-size:var(--t4);color:inherit}
 .sx-cta-in p{margin:0 auto 28px;max-width:46ch;font-size:var(--t1);color:inherit;opacity:.92}
+.sx-atalhos{list-style:none;margin:0 auto 30px;padding:0;display:flex;flex-wrap:wrap;gap:10px;justify-content:center;max-width:860px}
+.sx-atalhos a{display:inline-flex;align-items:center;gap:10px;min-height:48px;padding:10px 20px;border-radius:999px;border:1.5px solid color-mix(in srgb,currentColor 38%,transparent);font-weight:600;color:inherit;transition:transform .18s cubic-bezier(.23,1,.32,1),background .18s}
+.sx-atalhos svg{width:16px;height:16px;opacity:.75;transition:transform .18s cubic-bezier(.23,1,.32,1)}
+.sx-atalhos a:active{transform:scale(.97)}
+@media(hover:hover){.sx-atalhos a:hover{background:color-mix(in srgb,currentColor 10%,transparent)}.sx-atalhos a:hover svg{transform:translateX(3px)}}
+.sx-ped .sx-atalhos{margin-bottom:0}
 .sx-cta-btns{display:flex;gap:14px;justify-content:center;flex-wrap:wrap}
 .sx-btn{display:inline-flex;align-items:center;gap:10px;min-height:52px;padding:14px 28px;border-radius:999px;font-weight:700;font-size:var(--t0);cursor:pointer;border:2px solid transparent;transition:transform .2s ease}
 .sx-btn:hover{transform:translateY(-2px)}
@@ -2130,6 +2247,9 @@ var cssExtras = (escuro = false) => `
   .sx-passos h3{margin:2px 0 4px;font-size:1.05rem;line-height:1.25}
   .sx-passos p{font-size:.94rem;line-height:1.5}
   .sx-cta-in{padding:30px 20px}
+  .sx-atalhos{gap:8px;margin-bottom:22px}
+  .sx-atalhos li{flex:1 1 100%}
+  .sx-atalhos a{width:100%;justify-content:space-between;border-radius:14px;text-align:left}
   .sx-cta-btns{flex-direction:column;gap:10px}
   .sx-lista summary{padding:16px 18px}
 }
@@ -2138,11 +2258,16 @@ var cssExtras = (escuro = false) => `
 // src/templates/sites/documento.ts
 var REVELACAO = `
 @supports (animation-timeline:view()){
-  @keyframes rv-padrao{from{opacity:0;transform:translateY(34px)}to{opacity:1;transform:none}}
+  /* s\xF3 desloca, nunca esconde: em captura de p\xE1gina inteira, impress\xE3o e miniatura a rolagem n\xE3o anda e a se\xE7\xE3o sa\xEDa em branco */
+  @keyframes rv-padrao{from{transform:translateY(34px)}to{transform:none}}
   main>section:not(:first-of-type) .wrap>*,body>section:not(:first-of-type) .wrap>*{animation:rv-padrao linear both;animation-timeline:view();animation-range:entry 3% entry 46%}
 }
 @media(prefers-reduced-motion:reduce){main>section .wrap>*,body>section .wrap>*{animation:none!important}}
 `;
+var cssComum = (d) => `
+@media(min-width:761px){.zap-fixo{position:fixed;right:22px;bottom:22px;width:60px;height:60px;border-radius:50%;background:#25D366;color:#fff;display:grid;place-items:center;box-shadow:0 12px 30px -8px rgba(0,0,0,.45);z-index:60}
+.zap-fixo svg{width:30px;height:30px}}
+${d.selo ? ".selo-leadsage{background:#0b0c0f;color:#8b90a0;text-align:center;padding:10px;font-size:12.5px}.selo-leadsage a{color:#e2e5ec;font-weight:700}" : ""}`;
 var pontoDeInsercao = (corpo) => {
   const contato = corpo.indexOf('id="contato"');
   if (contato >= 0) {
@@ -2158,10 +2283,8 @@ var depoisDosServicos = (corpo) => {
   const fim2 = corpo.indexOf("</section>", m.index);
   return fim2 < 0 ? -1 : fim2 + "</section>".length;
 };
-var fundoEscuro = (css) => {
-  const m = /body\{[^}]*?background:\s*(#[0-9a-fA-F]{6}|#[0-9a-fA-F]{3})\b/.exec(css);
-  return !!m && luminancia(m[1]) < 0.12;
-};
+var fundoDoModelo = (css) => /body\{[^}]*?background:\s*(#[0-9a-fA-F]{6}|#[0-9a-fA-F]{3})\b/.exec(css)?.[1] || "";
+var fundoEscuro = (fundo) => !!fundo && luminancia(fundo) < 0.12;
 var documentoPremium = (d, padrao, css, corpo, opcoes = {}) => {
   const f = d.fonte && FONTES[d.fonte] || padrao;
   const { cedo, resto } = secoesExtras(d, corpo);
@@ -2179,6 +2302,9 @@ ${miolo.slice(i)}` : `${miolo.slice(0, pontoDeInsercao(miolo))}${cedo}
 ${miolo.slice(pontoDeInsercao(miolo))}`;
   }
   const { html, temMain } = envolverMain(miolo);
+  const fundo = fundoDoModelo(css);
+  const escuro = opcoes.escuro ?? fundoEscuro(fundo);
+  const fundoCombina = !!fundo && (escuro ? luminancia(fundo) < 0.05 : luminancia(fundo) > 0.72);
   const barra = barraAcaoMovel(linkTel(d), linkZap(d), ICONES.tel, ICONES.zap);
   return `<!DOCTYPE html>
 <html lang="pt-BR">
@@ -2187,7 +2313,7 @@ ${miolo.slice(pontoDeInsercao(miolo))}`;
 <meta name="viewport" content="width=device-width,initial-scale=1">
 ${cabecaSEO(d, d.schema || "LocalBusiness")}
 ${linkFontes(f)}
-<style>${cssRaiz(d, f)}${cssProfissional()}${extras ? cssExtras(opcoes.escuro ?? fundoEscuro(css)) : ""}${css}${opcoes.semRevelacao ? "" : REVELACAO}</style>
+<style>${cssRaiz(d, f)}${cssProfissional()}${cssComum(d)}${extras ? cssExtras(escuro, fundoCombina ? fundo : "") : ""}${css}${opcoes.semRevelacao ? "" : REVELACAO}</style>
 </head>
 <body>
 ${temMain ? '<a class="pular" href="#conteudo">Pular para o conte\xFAdo</a>' : ""}
@@ -2226,7 +2352,7 @@ var zapFlutuante = (d) => {
   const zap = linkZap(d);
   return zap ? `<a class="zap-fixo" href="${zap}" target="_blank" rel="noopener" aria-label="WhatsApp">${ICONES.zap}</a>` : "";
 };
-var cssComum = (d) => `
+var cssComum2 = (d) => `
 .zap-fixo{position:fixed;right:22px;bottom:22px;width:60px;height:60px;border-radius:50%;background:#25D366;color:#fff;
   display:grid;place-items:center;box-shadow:0 12px 30px -8px rgba(0,0,0,.45);z-index:60}
 .zap-fixo svg{width:30px;height:30px}
@@ -2327,7 +2453,7 @@ var aurora = {
 .visita-acoes{display:flex;flex-direction:column;gap:14px;align-items:stretch}
 .visita .btn-1{justify-content:center}
 .visita .btn-2{color:var(--p);border-color:var(--p);justify-content:center}
-${cssRodape("rp", "#14110e")}${cssComum(d)}
+${cssRodape("rp", "#14110e")}${cssComum2(d)}
 @media(max-width:860px){.topo nav{display:none}.historia .wrap,.visita-in,.menu-grade{grid-template-columns:1fr;gap:40px}
   .galeria-grade{grid-template-columns:1fr 1fr;grid-auto-rows:170px}}
 `, `
@@ -2450,7 +2576,7 @@ var clinica = {
   gap:32px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 .chamada h2{font-size:clamp(28px,3.4vw,40px);font-weight:800;margin:0;max-width:18ch}
 .chamada .btn-1{background:#fff;color:var(--p)}
-${cssRodape("rp", "#0b1220", "#94a3b8")}${cssComum(d)}
+${cssRodape("rp", "#0b1220", "#94a3b8")}${cssComum2(d)}
 @media(max-width:900px){.barra{display:none}.topo nav{display:none}.capa .wrap,.sobre .wrap{grid-template-columns:1fr}.galeria-grade{grid-template-columns:1fr 1fr}
   .cartoes,.passos-grade{grid-template-columns:1fr}.selo-google{left:16px}.chamada-in{padding:40px}}
 `, `
@@ -2535,6 +2661,8 @@ h1,h2,h3{text-transform:uppercase;font-stretch:112%;letter-spacing:-.01em}
 .cab h2{font-size:clamp(34px,5vw,62px);font-weight:900;margin:0;max-width:14ch}
 .cab p{max-width:420px;color:#52525b;margin:0}
 .grade{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;background:#e4e4e7;border:2px solid #e4e4e7}
+/* o \xFAltimo cart\xE3o ocupa o resto da linha: sobrava um buraco cinza com 4 ou 5 servi\xE7os */
+@media(min-width:861px){.grade>:last-child:nth-child(3n+1){grid-column:1/-1}.grade>:last-child:nth-child(3n+2){grid-column:span 2}}
 .item{background:#fff;padding:38px 32px;position:relative}
 .item .n{display:block;font-family:var(--fonte-t);font-weight:900;font-size:15px;color:var(--d);background:#111;padding:4px 8px;width:max-content;margin-bottom:16px;letter-spacing:.08em}
 .item h3{font-size:22px;font-weight:800;margin-bottom:10px;position:relative}
@@ -2564,8 +2692,8 @@ h1,h2,h3{text-transform:uppercase;font-stretch:112%;letter-spacing:-.01em}
 .ligue h2{font-size:clamp(30px,4.4vw,52px);font-weight:900}
 .ligue a.tel{display:inline-block;font-family:var(--fonte-t);font-weight:900;font-size:clamp(36px,7vw,84px);margin:8px 0 24px}
 .ligue .btn-1{background:#111;color:#fff}
-${cssRodape("rp", "#09090b", "#a1a1aa")}${cssComum(d)}
-@media(max-width:860px){.topo-tel{display:none}.numeros .wrap,.grade,.sobre .wrap,.galeria-grade{grid-template-columns:1fr}
+${cssRodape("rp", "#09090b", "#a1a1aa")}${cssComum2(d)}
+@media(max-width:860px){.topo-tel{display:none}.capa{padding-bottom:190px}.numeros{margin-top:-24px}.numeros .wrap,.grade,.sobre .wrap,.galeria-grade{grid-template-columns:1fr}
   .num{border-right:0;border-bottom:1px solid rgba(255,255,255,.15)}}
 `, `
 <header class="topo"><div class="wrap">
@@ -2662,7 +2790,7 @@ h1,h2,h3{font-weight:500}
 .agenda h2{font-size:clamp(38px,5vw,68px);font-style:italic;color:#f5efe6}
 .agenda p{color:#b8afa3}
 .agenda .btns{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin-top:30px}
-${cssRodape("rp", "#090808", "#8a8178")}${cssComum(d)}
+${cssRodape("rp", "#090808", "#8a8178")}${cssComum2(d)}
 @media(max-width:860px){.sobre .wrap{grid-template-columns:1fr;gap:50px}.galeria-grade{grid-template-columns:1fr 1fr}
   .galeria-grade figure:nth-child(n){transform:none}}
 `, `
@@ -2764,7 +2892,7 @@ body{background:#fbfaf7;color:#1c2230}
 .contato-linha svg{color:var(--p);margin-top:4px}
 .contato-acoes{display:flex;flex-direction:column;gap:14px}
 .contato .btn{justify-content:center}
-${cssRodape("rp", "#0b0f19", "#9ca3af")}${cssComum(d)}
+${cssRodape("rp", "#0b0f19", "#9ca3af")}${cssComum2(d)}
 @media(max-width:900px){.topo nav{display:none}.capa .wrap,.cab,.sobre .wrap,.contato-in{grid-template-columns:1fr}.galeria-grade{grid-template-columns:1fr 1fr}
   .colunas{grid-template-columns:1fr}.area:not(:nth-child(3n+1)){padding-left:0;border-left:0}}
 `, `
@@ -2866,7 +2994,7 @@ h1,h2,h3{font-weight:800;letter-spacing:-.02em}
 .final h2{font-size:clamp(34px,5vw,64px);position:relative}
 .final p{position:relative;font-size:19px;opacity:.9}
 .final .btn-1{background:#fff;color:var(--p);box-shadow:0 10px 0 rgba(0,0,0,.2);position:relative}
-${cssRodape("rp", "#111", "#a3a3a3")}${cssComum(d)}
+${cssRodape("rp", "#111", "#a3a3a3")}${cssComum2(d)}
 @media(max-width:860px){.capa .wrap,.sobre .wrap{grid-template-columns:1fr}.cartoes-grade,.galeria-grade{grid-template-columns:1fr 1fr}.final-in{padding:44px 24px}}
 @media(max-width:560px){.cartoes-grade,.galeria-grade{grid-template-columns:1fr}}
 `, `
@@ -4598,15 +4726,15 @@ var cssMovimento = () => `
 html{scroll-behavior:smooth}
 /* t\xEDtulo palavra por palavra */
 @keyframes palavra{from{opacity:0;filter:blur(14px);transform:translateY(.45em)}to{opacity:1;filter:blur(0);transform:none}}
-.pal,.let{display:inline-block;animation:palavra .9s var(--ease) both;animation-delay:calc(var(--i,0) * 70ms + .15s)}
+.pal,.let{display:inline-block;animation:palavra .7s var(--ease) both;animation-delay:calc(var(--i,0) * 45ms + .05s)}
 .let{animation-duration:.7s;animation-delay:calc(var(--i,0) * 38ms + .2s)}
 .pal-g{display:inline-block;white-space:nowrap}
 @keyframes sobe{from{opacity:0;transform:translateY(22px);filter:blur(6px)}to{opacity:1;transform:none;filter:none}}
-.entra{animation:sobe 1s var(--ease) both;animation-delay:calc(var(--d,0) * 120ms + .5s)}
+.entra{animation:sobe .7s var(--ease) both;animation-delay:calc(var(--d,0) * 80ms + .25s)}
 /* revela\xE7\xE3o ao rolar: onde n\xE3o h\xE1 suporte, o conte\xFAdo s\xF3 aparece */
-@keyframes rev{from{opacity:0;transform:translateY(44px) scale(.98);filter:blur(10px)}to{opacity:1;transform:none;filter:none}}
-@keyframes rev-l{from{opacity:0;transform:translateX(-60px);filter:blur(8px)}to{opacity:1;transform:none;filter:none}}
-@keyframes rev-r{from{opacity:0;transform:translateX(60px);filter:blur(8px)}to{opacity:1;transform:none;filter:none}}
+@keyframes rev{from{opacity:.45;transform:translateY(44px) scale(.98);filter:none}to{opacity:1;transform:none;filter:none}}
+@keyframes rev-l{from{opacity:.45;transform:translateX(-60px);filter:none}to{opacity:1;transform:none;filter:none}}
+@keyframes rev-r{from{opacity:.45;transform:translateX(60px);filter:none}to{opacity:1;transform:none;filter:none}}
 @supports (animation-timeline:view()){
   .rev{animation:rev linear both;animation-timeline:view();animation-range:entry 4% entry 52%}
   .rev-l{animation:rev-l linear both;animation-timeline:view();animation-range:entry 4% entry 52%}
@@ -4634,8 +4762,8 @@ html{scroll-behavior:smooth}
 @keyframes conta{from{--n:0}}
 .cont{counter-reset:n var(--n);font-variant-numeric:tabular-nums}
 .cont::after{content:counter(n)}
-@supports (animation-timeline:view()){.cont{animation:conta linear both;animation-timeline:view();animation-range:entry 10% entry 80%}}
-@supports not (animation-timeline:view()){.cont{animation:conta 2.2s var(--ease) both}}
+/* conta por tempo, n\xE3o pela rolagem: preso \xE0 rolagem, uma captura da p\xE1gina inteira mostrava "0 avalia\xE7\xF5es" */
+.cont{animation:conta 1.6s var(--ease) both}
 /* brilho que passa pelo bot\xE3o */
 @keyframes brilho{from{transform:translateX(-120%) skewX(-18deg)}to{transform:translateX(260%) skewX(-18deg)}}
 @media(prefers-reduced-motion:reduce){
@@ -4778,7 +4906,7 @@ ${corpo.slice(rodapeAt)}` : corpo;
   return documentoPremium(
     d,
     par,
-    `${css}${cssComum(d)}${cssGaleriaQueSobrou}${cssExtrasCinema(escuro, serifa)}`,
+    `${css}${cssComum2(d)}${cssGaleriaQueSobrou}${cssExtrasCinema(escuro, serifa)}`,
     `<div id="topo"></div>${miolo}${fim(d, "")}`,
     { escuro, semRevelacao: true }
   );
@@ -6799,6 +6927,10 @@ body{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-r
 p,li,a,blockquote,address,dd,dt,figcaption,summary,label{overflow-wrap:anywhere}
 h1,h2,h3,h4{overflow-wrap:break-word;hyphens:auto}
 img,svg,video,iframe,table{max-width:100%}
+/* as iniciais da marca ficam numa linha s\xF3 dentro do quadradinho (o "CS" virava "C" em cima de "S") */
+[class*="iniciais"]{white-space:nowrap;overflow-wrap:normal;word-break:normal;font-size:16px!important;line-height:1;letter-spacing:0;flex:none;align-items:center!important;justify-content:center;margin:0!important}
+/* no papel nada depende de rolagem para aparecer */
+@media print{*,*::before,*::after{animation:none!important}.ac-rev{opacity:1!important;transform:none!important}}
 @media(max-width:700px){
   /* t\xEDtulo de capa grande demais quebrava palavra no meio ("TRANSPAR\xCAN-CIA"): no celular a capa tem tamanho de celular */
   h1{font-size:clamp(30px,9vw,52px)!important;line-height:1.08!important}
@@ -6905,8 +7037,8 @@ var hashDe = (texto) => {
   return h;
 };
 var txt = (v, max) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max);
-var paraHsl = (hex) => {
-  const n = parseInt(hex.slice(1), 16);
+var paraHsl = (hex2) => {
+  const n = parseInt(hex2.slice(1), 16);
   const r = (n >> 16 & 255) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255;
   const max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2;
   const d = max - min;
@@ -6921,10 +7053,10 @@ var deHsl = (h, s, l) => {
   const p = (v) => Math.round((v + m) * 255).toString(16).padStart(2, "0");
   return `#${p(r)}${p(g)}${p(b)}`;
 };
-var variarCor = (hex, chave, ousadia = 1) => {
-  if (!/^#[0-9a-f]{6}$/i.test(hex)) return hex;
+var variarCor = (hex2, chave, ousadia = 1) => {
+  if (!/^#[0-9a-f]{6}$/i.test(hex2)) return hex2;
   const h = hashDe(chave);
-  const [mat, sat, luz] = paraHsl(hex);
+  const [mat, sat, luz] = paraHsl(hex2);
   const dm = (h % 29 - 14) * ousadia;
   const ds = ((h >>> 5) % 13 - 6) / 100;
   const dl = ((h >>> 9) % 9 - 4) / 100;
@@ -6962,9 +7094,13 @@ var individualizar = (dados, lead, temCopia = false) => {
   const saida = { ...dados };
   const desc = txt(lead?.google_description, 420) || txt(lead?.identidade?.descricao, 420);
   if (!temCopia && desc.length >= 60 && /[a-zà-ú]{4,}/i.test(desc) && !/^https?:/i.test(desc)) saida.sobre = desc;
-  const avaliacao = txt(lead?.review_highlight, 240);
-  if (avaliacao.length >= 30 && !(dados.depoimentos || []).some((d) => (d.texto || "").trim())) {
-    saida.depoimentos = [{ texto: avaliacao, autor: "Cliente, em avalia\xE7\xE3o no Google" }];
+  const boas = (Array.isArray(lead?.reviews_sample) ? lead.reviews_sample : []).filter((r) => Number(r?.rating) >= 5).map((r) => txt(r?.text, 240));
+  const reais = [];
+  for (const t of [txt(lead?.review_highlight, 240), ...boas]) {
+    if (t.length >= 30 && !reais.some((r) => r.startsWith(t.slice(0, 40)) || t.startsWith(r.slice(0, 40)))) reais.push(t);
+  }
+  if (reais.length && !(dados.depoimentos || []).some((d) => (d.texto || "").trim())) {
+    saida.depoimentos = reais.slice(0, 3).map((texto) => ({ texto, autor: "Cliente, em avalia\xE7\xE3o no Google" }));
   }
   if (temCopia) return saida;
   if ((saida.servicos || []).length > 4) saida.servicos = combinar(saida.servicos || [], `${chave}|serv`, 4, 6);
@@ -7018,7 +7154,7 @@ var dadosDoLead = (lead) => {
   };
   return lead ? semearConteudo(base, { cores: true }) : base;
 };
-var MOTOR_VERSAO = "2026-11-12-celular-ritmo";
+var MOTOR_VERSAO = "2026-12-28-atalhos-tom-da-pagina";
 var indiceEstavel2 = (texto, n) => {
   let h = 0;
   for (let i = 0; i < texto.length; i++) h = h * 31 + texto.charCodeAt(i) >>> 0;
@@ -7050,7 +7186,7 @@ var montarPrevia = (lead, fotos2 = [], preferido = "", anterior = null) => {
     for (const k of CAMPOS_DO_SITE_ANTERIOR) {
       const novo = d[k];
       const velho = anterior[k];
-      if ((novo === void 0 || novo === null || novo === "") && velho !== void 0 && velho !== null && velho !== "") d[k] = velho;
+      if ((novo === void 0 || novo === null || novo === "") && velho !== void 0 && velho !== null && velho !== "" && !ehArte(velho)) d[k] = velho;
     }
     if (!(dados.galeria || []).length && Array.isArray(anterior.galeria)) dados.galeria = anterior.galeria.filter((x) => typeof x === "string").slice(0, 4);
     if (!dados.depoimentos?.some((x) => x.texto?.trim()) && Array.isArray(anterior.depoimentos)) dados.depoimentos = anterior.depoimentos;
@@ -7065,6 +7201,7 @@ var montarPrevia = (lead, fotos2 = [], preferido = "", anterior = null) => {
     dados.fotoSobre = dados.fotoSobre || urls[1] || urls[0];
     if (!(dados.galeria || []).length) dados.galeria = urls.slice(2, 6);
   }
+  if (!dados.capa) dados.capa = arteDaCapa(direcaoDeArte(efetivo, dados.empresa).segmento.id, dados.corPrimaria, dados.corDestaque);
   const ramo = efetivo;
   const atual = preferido ? SITE_TEMPLATES.find((t) => t.nome === preferido || t.id === preferido) : void 0;
   const template = atual && direcaoDeArte(ramo, dados.empresa).modelos.includes(atual.id) ? atual : escolherTemplate(ramo, dados.empresa);

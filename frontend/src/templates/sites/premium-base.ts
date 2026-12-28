@@ -101,7 +101,9 @@ export const fundoFoto = (src: string, cor: string, veu = 'rgba(0,0,0,.35),rgba(
       `linear-gradient(135deg,${cor},${ajustarCor(cor, -60)})`;
 
 export const iniciais = (empresa: string): string =>
-  esc(empresa.split(/\s+/).filter(Boolean).slice(0, 2).map(p => p[0]).join('').toUpperCase() || '?');
+  // "Moraes & Prado" é MP, não "M&"; "Pão da Vila" é PV, não "PD"
+  esc((empresa.match(/[\p{L}\p{N}]+/gu) || []).filter((p, i) => i === 0 || !/^(de|da|do|das|dos|e|a|o)$/i.test(p))
+    .slice(0, 2).map(p => Array.from(p)[0]).join('').toUpperCase() || '?');
 
 export const logo = (d: SiteData, classe = 'logo'): string => {
   const src = urlImagem(d.logo);

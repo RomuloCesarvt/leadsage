@@ -24,11 +24,18 @@ export type OpcoesDocumento = {
  */
 const REVELACAO = `
 @supports (animation-timeline:view()){
-  @keyframes rv-padrao{from{opacity:0;transform:translateY(34px)}to{opacity:1;transform:none}}
+  /* só desloca, nunca esconde: em captura de página inteira, impressão e miniatura a rolagem não anda e a seção saía em branco */
+  @keyframes rv-padrao{from{transform:translateY(34px)}to{transform:none}}
   main>section:not(:first-of-type) .wrap>*,body>section:not(:first-of-type) .wrap>*{animation:rv-padrao linear both;animation-timeline:view();animation-range:entry 3% entry 46%}
 }
 @media(prefers-reduced-motion:reduce){main>section .wrap>*,body>section .wrap>*{animation:none!important}}
 `;
+
+/** O que todo modelo usa e alguns esqueciam de estilizar: o botão flutuante e o selo saíam crus no fim da página. O CSS do modelo vence. */
+const cssComum = (d: SiteData): string => `
+@media(min-width:761px){.zap-fixo{position:fixed;right:22px;bottom:22px;width:60px;height:60px;border-radius:50%;background:#25D366;color:#fff;display:grid;place-items:center;box-shadow:0 12px 30px -8px rgba(0,0,0,.45);z-index:60}
+.zap-fixo svg{width:30px;height:30px}}
+${d.selo ? '.selo-leadsage{background:#0b0c0f;color:#8b90a0;text-align:center;padding:10px;font-size:12.5px}.selo-leadsage a{color:#e2e5ec;font-weight:700}' : ''}`;
 
 /** Onde as seções extras entram: antes do bloco de contato; sem ele, antes do rodapé. */
 const pontoDeInsercao = (corpo: string): number => {
@@ -53,10 +60,8 @@ const depoisDosServicos = (corpo: string): number => {
  * O layout tem fundo escuro? Lê o `background` do `body` no CSS dele: assim as
  * seções extras acompanham o tema sem cada layout precisar avisar.
  */
-const fundoEscuro = (css: string): boolean => {
-  const m = /body\{[^}]*?background:\s*(#[0-9a-fA-F]{6}|#[0-9a-fA-F]{3})\b/.exec(css);
-  return !!m && luminancia(m[1]) < 0.12;
-};
+const fundoDoModelo = (css: string): string => /body\{[^}]*?background:\s*(#[0-9a-fA-F]{6}|#[0-9a-fA-F]{3})\b/.exec(css)?.[1] || '';
+const fundoEscuro = (fundo: string): boolean => !!fundo && luminancia(fundo) < 0.12;
 
 export const documentoPremium = (
   d: SiteData, padrao: ParFontes, css: string, corpo: string, opcoes: OpcoesDocumento = {},
@@ -77,6 +82,10 @@ export const documentoPremium = (
     miolo = i >= 0 ? `${miolo.slice(0, i)}${cedo}\n${miolo.slice(i)}` : `${miolo.slice(0, pontoDeInsercao(miolo))}${cedo}\n${miolo.slice(pontoDeInsercao(miolo))}`;
   }
   const { html, temMain } = envolverMain(miolo);
+  const fundo = fundoDoModelo(css);
+  const escuro = opcoes.escuro ?? fundoEscuro(fundo);
+  // só usa o fundo do modelo quando ele é de fato claro (ou escuro) como o tema pede: tom médio derrubaria o contraste do texto
+  const fundoCombina = !!fundo && (escuro ? luminancia(fundo) < 0.05 : luminancia(fundo) > 0.72);
   const barra = barraAcaoMovel(linkTel(d), linkZap(d), ICONES.tel, ICONES.zap);
 
   return `<!DOCTYPE html>
@@ -86,7 +95,7 @@ export const documentoPremium = (
 <meta name="viewport" content="width=device-width,initial-scale=1">
 ${cabecaSEO(d, d.schema || 'LocalBusiness')}
 ${linkFontes(f)}
-<style>${cssRaiz(d, f)}${cssProfissional()}${extras ? cssExtras(opcoes.escuro ?? fundoEscuro(css)) : ''}${css}${opcoes.semRevelacao ? '' : REVELACAO}</style>
+<style>${cssRaiz(d, f)}${cssProfissional()}${cssComum(d)}${extras ? cssExtras(escuro, fundoCombina ? fundo : '') : ''}${css}${opcoes.semRevelacao ? '' : REVELACAO}</style>
 </head>
 <body>
 ${temMain ? '<a class="pular" href="#conteudo">Pular para o conteúdo</a>' : ''}

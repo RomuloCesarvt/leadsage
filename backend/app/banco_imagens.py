@@ -15,6 +15,7 @@ Duas fontes, na ordem:
 Fica de fora o resto do Openverse de proposito: a maior parte e foto
 documental da Wikimedia (rua de Hong Kong para "padaria"), que nao vende.
 """
+import hashlib
 import re
 import time
 import unicodedata
@@ -331,6 +332,26 @@ async def _openverse(termo: str, quantidade: int) -> List[Dict[str, Any]]:
     return saida
 
 
+def _chave_no_banco(chave: str) -> str:
+    return "fotos:" + hashlib.sha256(chave.split("|", 2)[-1].encode("utf-8")).hexdigest()[:24]     # sem a chave da API
+
+
+async def _guardar_ultimas(chave: str, fotos: List[Dict[str, Any]]) -> None:
+    try:
+        from app import robo_store
+        await robo_store._sql_put(_chave_no_banco(chave), "", "fotos_ramo", {"fotos": fotos})
+    except Exception as exc:
+        print(f"Fotos: nao guardou as ultimas do ramo ({type(exc).__name__})")
+
+
+async def _ultimas_boas(chave: str) -> List[Dict[str, Any]]:
+    try:
+        from app import robo_store
+        return list((await robo_store._sql_get(_chave_no_banco(chave)) or {}).get("fotos") or [])
+    except Exception:
+        return []
+
+
 async def buscar(nicho: str = "", termo: str = "", quantidade: int = 18) -> Dict[str, Any]:
     """Fotos para o nicho (ou para um termo digitado). Nunca levanta erro:
     sem foto, o site cai no fundo desenhado em CSS, como antes."""
@@ -347,7 +368,14 @@ async def buscar(nicho: str = "", termo: str = "", quantidade: int = 18) -> Dict
     por_termo = max(10, quantidade // max(1, len(termos)) * 2 + 4)
     for t in termos:
         try:
-            lote = await (_pexels(t, por_termo) if settings.PEXELS_API_KEY else _openverse(t, por_termo))
+            lote = []
+            if settings.PEXELS_API_KEY:
+                try:
+                    lote = await _pexels(t, por_termo)
+                except Exception as exc:        # cota por hora esgotada ou fora do ar: tenta o outro banco
+                    print(f"Fotos: Pexels recusou ({type(exc).__name__})")
+            if not lote:
+                lote = await _openverse(t, por_termo)
         except Exception:
             lote = []
         for f in lote:
@@ -358,5 +386,11 @@ async def buscar(nicho: str = "", termo: str = "", quantidade: int = 18) -> Dict
             break
 
     fotos = escolher(fotos, perfil["bons"], perfil["ruins"], quantidade, bool(perfil.get("exigir")))
-    _cache[chave] = (time.time(), fotos)
+    if fotos:
+        _cache[chave] = (time.time(), fotos)
+        await _guardar_ultimas(chave, fotos)
+    else:
+        # os dois bancos falharam (limite de uso): valem as últimas fotos boas deste ramo. O vazio nunca fica guardado as 6 h:
+        # um minuto de limite deixava todas as prévias daquele ramo sem foto pelo resto da tarde.
+        fotos = await _ultimas_boas(chave)
     return {"imagens": fotos, "fonte": fotos[0]["fonte"] if fotos else ""}
