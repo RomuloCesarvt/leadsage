@@ -559,6 +559,19 @@ export const api = {
     return await fetchWithToken('/admin/usuarios');
   },
 
+  /** Cria a conta; o link é para a própria pessoa criar a senha dela. */
+  async adminCriarUsuario(email: string, nome: string): Promise<{ usuario: UsuarioAdmin; link: string }> {
+    return await fetchWithToken('/admin/usuarios', { method: 'POST', body: JSON.stringify({ email, nome }) });
+  },
+
+  async adminLinkDeSenha(uid: string): Promise<{ link: string }> {
+    return await fetchWithToken(`/admin/usuarios/${encodeURIComponent(uid)}/link-senha`, { method: 'POST' });
+  },
+
+  async adminExcluirUsuario(uid: string, confirmar: string): Promise<{ ok: boolean; registros: number; avisos: string[] }> {
+    return await fetchWithToken(`/admin/usuarios/${encodeURIComponent(uid)}/excluir`, { method: 'POST', body: JSON.stringify({ confirmar }) });
+  },
+
   async adminPipeline(uid: string): Promise<{ itens: any[] }> {
     return await fetchWithToken(`/admin/usuarios/${encodeURIComponent(uid)}/pipeline`);
   },

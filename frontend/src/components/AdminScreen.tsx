@@ -1,9 +1,10 @@
 /**
- * Área do administrador: vê o pipeline e as pesquisas de qualquer usuário e libera créditos infinitos.
+ * Área do administrador: vê o pipeline e as pesquisas de qualquer usuário, libera créditos infinitos, cria e exclui contas.
  * Só aparece (e só responde) para os e-mails em ADMIN_EMAILS.
  */
 import React, { useEffect, useMemo, useState } from 'react';
-import { ChevronLeft, Infinity as InfinitoIcon, Loader2, Search, ShieldCheck } from 'lucide-react';
+import { Check, ChevronLeft, Copy, Infinity as InfinitoIcon, KeyRound, Loader2, Search, ShieldCheck, Trash2, UserPlus } from 'lucide-react';
+import { useApp } from '../context/AppContext';
 import { api } from '../services/api';
 import type { UsuarioAdmin } from '../types';
 
@@ -27,6 +28,121 @@ const quando = (iso?: string, agora: Date = new Date()): { texto: string; tom: '
 };
 const PONTO = { verde: 'bg-emerald-500', ambar: 'bg-amber-500', cinza: 'bg-slate-300' };
 
+const CAMPO = 'w-full min-h-12 md:min-h-0 px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-base md:text-sm focus:outline-none focus:border-blue-500';
+
+/** O link para a pessoa criar a própria senha, com o botão de copiar. */
+const LinkDeSenha: React.FC<{ link: string; email: string }> = ({ link, email }) => {
+  const [copiado, setCopiado] = useState(false);
+  const copiar = async () => {
+    try { await navigator.clipboard.writeText(link); setCopiado(true); setTimeout(() => setCopiado(false), 2500); } catch { /* sem permissão: o link está selecionável ao lado */ }
+  };
+  return (
+    <div className="rounded-xl bg-blue-50 border border-blue-100 p-3 space-y-2">
+      <p className="text-sm text-slate-700">Envie este link para <b className="break-all">{email}</b> criar a senha. Ele vale por pouco tempo; se vencer, gere outro.</p>
+      <div className="flex gap-2">
+        <input readOnly value={link} onFocus={e => e.target.select()} aria-label="Link para criar a senha" className="min-w-0 flex-1 px-3 py-2 bg-white border border-slate-200 rounded-lg text-xs text-slate-600" />
+        <button onClick={copiar} className="shrink-0 min-h-11 md:min-h-0 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold flex items-center gap-1.5">
+          {copiado ? <><Check className="w-4 h-4" /> Copiado</> : <><Copy className="w-4 h-4" /> Copiar</>}
+        </button>
+      </div>
+    </div>
+  );
+};
+
+const NovoUsuario: React.FC<{ aoCriar: (u: UsuarioAdmin) => void; fechar: () => void }> = ({ aoCriar, fechar }) => {
+  const [nome, setNome] = useState('');
+  const [email, setEmail] = useState('');
+  const [criando, setCriando] = useState(false);
+  const [erro, setErro] = useState('');
+  const [feito, setFeito] = useState<{ email: string; link: string } | null>(null);
+  const criar = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setCriando(true); setErro('');
+    try {
+      const r = await api.adminCriarUsuario(email.trim(), nome.trim());
+      aoCriar(r.usuario);
+      setFeito({ email: r.usuario.email, link: r.link });
+    } catch (e: any) { setErro(e?.message || 'Não foi possível criar.'); }
+    finally { setCriando(false); }
+  };
+  if (feito) return (
+    <div className="p-4 border-b border-slate-100 space-y-3">
+      <p className="font-bold text-slate-900 flex items-center gap-2"><Check className="w-5 h-5 text-emerald-600" /> Conta criada</p>
+      {feito.link ? <LinkDeSenha link={feito.link} email={feito.email} />
+        : <p className="text-sm text-slate-600">O link da senha não saiu agora. Abra o usuário na lista e clique em "Link para criar senha".</p>}
+      <button onClick={fechar} className="min-h-11 md:min-h-0 px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-bold">Pronto</button>
+    </div>
+  );
+  return (
+    <form onSubmit={criar} className="p-4 border-b border-slate-100 space-y-3">
+      <div className="grid md:grid-cols-2 gap-3">
+        <label className="block text-sm font-bold text-slate-700">Nome (opcional)<input value={nome} onChange={e => setNome(e.target.value)} maxLength={80} className={`${CAMPO} mt-1 font-normal`} /></label>
+        <label className="block text-sm font-bold text-slate-700">E-mail<input type="email" required value={email} onChange={e => setEmail(e.target.value)} autoComplete="off" className={`${CAMPO} mt-1 font-normal`} /></label>
+      </div>
+      <p className="text-[13px] text-slate-500">A pessoa cria a própria senha por um link que aparece aqui, ou entra com o Google usando este e-mail.</p>
+      {erro && <p role="alert" className="text-sm text-red-600">{erro}</p>}
+      <div className="flex gap-2">
+        <button type="submit" disabled={criando || !email.trim()} className="min-h-11 md:min-h-0 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold flex items-center gap-2 disabled:opacity-60">
+          {criando && <Loader2 className="w-4 h-4 animate-spin" />} Criar conta
+        </button>
+        <button type="button" onClick={fechar} className="min-h-11 md:min-h-0 px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-bold">Cancelar</button>
+      </div>
+    </form>
+  );
+};
+
+/** Senha e exclusão da conta aberta. A exclusão pede o e-mail digitado de novo, porque não tem volta. */
+const ContaDoUsuario: React.FC<{ u: UsuarioAdmin; aoExcluir: (avisos: string[]) => void }> = ({ u, aoExcluir }) => {
+  const [link, setLink] = useState('');
+  const [gerando, setGerando] = useState(false);
+  const [pedindo, setPedindo] = useState(false);
+  const [digitado, setDigitado] = useState('');
+  const [excluindo, setExcluindo] = useState(false);
+  const [erro, setErro] = useState('');
+  const { user } = useApp() as any;
+  const minha = (user?.email || '').toLowerCase() === u.email.toLowerCase();
+  const chave = (u.email || u.uid).toLowerCase();
+  const gerar = async () => {
+    setGerando(true); setErro('');
+    try { setLink((await api.adminLinkDeSenha(u.uid)).link); } catch (e: any) { setErro(e?.message || 'Não foi possível gerar o link.'); }
+    finally { setGerando(false); }
+  };
+  const excluir = async () => {
+    setExcluindo(true); setErro('');
+    try { aoExcluir((await api.adminExcluirUsuario(u.uid, digitado.trim())).avisos || []); }
+    catch (e: any) { setErro(e?.message || 'Não foi possível excluir.'); setExcluindo(false); }
+  };
+  return (
+    <div className="border-t border-slate-100 pt-4 space-y-3">
+      <div className="flex flex-col md:flex-row gap-2">
+        {u.email && <button onClick={gerar} disabled={gerando} className="min-h-11 md:min-h-0 px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-bold flex items-center justify-center gap-2 disabled:opacity-60">
+          {gerando ? <Loader2 className="w-4 h-4 animate-spin" /> : <KeyRound className="w-4 h-4" />} Link para criar senha
+        </button>}
+        {!u.admin && !minha && !pedindo && <button onClick={() => { setPedindo(true); setErro(''); }} className="min-h-11 md:min-h-0 px-4 py-2 rounded-xl border border-red-200 text-red-700 hover:bg-red-50 text-sm font-bold flex items-center justify-center gap-2">
+          <Trash2 className="w-4 h-4" /> Excluir usuário
+        </button>}
+      </div>
+      {(u.admin || minha) && <p className="text-[13px] text-slate-500">Conta de administrador: não pode ser excluída por aqui.</p>}
+      {link && <LinkDeSenha link={link} email={u.email} />}
+      {pedindo && (
+        <div className="rounded-xl border border-red-200 bg-red-50 p-4 space-y-3">
+          <p className="text-sm text-slate-800"><b>Isto não tem volta.</b> Some a conta e tudo dela: leads, conversas, propostas, contratos e créditos. Os sites publicados saem do ar e o WhatsApp é desconectado. Só os registros de compra ficam.</p>
+          <label className="block text-sm font-bold text-slate-700">Para confirmar, digite <span className="break-all">{u.email || u.uid}</span>
+            <input value={digitado} onChange={e => setDigitado(e.target.value)} autoComplete="off" autoCapitalize="none" spellCheck={false} disabled={excluindo}
+              className="mt-1 w-full min-h-12 md:min-h-0 px-3 py-2.5 bg-white border border-slate-200 rounded-xl text-base md:text-sm font-normal focus:outline-none focus:border-red-500" /></label>
+          <div className="flex flex-wrap gap-2">
+            <button onClick={excluir} disabled={excluindo || digitado.trim().toLowerCase() !== chave} className="min-h-11 md:min-h-0 px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-sm font-bold flex items-center gap-2 disabled:opacity-50">
+              {excluindo && <Loader2 className="w-4 h-4 animate-spin" />} {excluindo ? 'Excluindo…' : 'Excluir para sempre'}
+            </button>
+            <button onClick={() => { setPedindo(false); setDigitado(''); setErro(''); }} disabled={excluindo} className="min-h-11 md:min-h-0 px-4 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 text-sm font-bold">Cancelar</button>
+          </div>
+        </div>
+      )}
+      {erro && <p role="alert" className="text-sm text-red-600">{erro}</p>}
+    </div>
+  );
+};
+
 export const AdminScreen: React.FC = () => {
   const [usuarios, setUsuarios] = useState<UsuarioAdmin[] | null>(null);
   const [erro, setErro] = useState('');
@@ -37,6 +153,8 @@ export const AdminScreen: React.FC = () => {
   const [itens, setItens] = useState<any[] | null>(null);
   const [pesquisas, setPesquisas] = useState<any[] | null>(null);
   const [salvando, setSalvando] = useState(false);
+  const [criando, setCriando] = useState(false);
+  const [aviso, setAviso] = useState('');
 
   useEffect(() => {
     api.adminUsuarios().then(setUsuarios).catch(e => setErro(e?.message || 'Sem acesso.'));
@@ -72,10 +190,15 @@ export const AdminScreen: React.FC = () => {
 
   return (
     <div className="w-full min-w-0 max-w-5xl mx-auto md:p-2 space-y-4">
-      <h1 className="text-2xl md:text-xl font-black text-slate-900 flex items-center gap-2"><ShieldCheck className="w-7 h-7 md:w-6 md:h-6 text-blue-600 shrink-0" /> Administração</h1>
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        <h1 className="text-2xl md:text-xl font-black text-slate-900 flex items-center gap-2"><ShieldCheck className="w-7 h-7 md:w-6 md:h-6 text-blue-600 shrink-0" /> Administração</h1>
+        {!aberto && !criando && <button onClick={() => { setCriando(true); setAviso(''); }} className="min-h-11 md:min-h-0 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold flex items-center gap-2"><UserPlus className="w-4 h-4" /> Novo usuário</button>}
+      </div>
+      {aviso && <p role="status" className="rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm px-4 py-3">{aviso}</p>}
 
       {!aberto ? (
         <div className="bg-white border border-slate-200 rounded-2xl shadow-sm">
+          {criando && <NovoUsuario fechar={() => setCriando(false)} aoCriar={u => setUsuarios(prev => [u, ...(prev || [])])} />}
           <div className="p-3 border-b border-slate-100 relative">
             <Search className="w-5 h-5 text-slate-400 absolute left-6 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input value={busca} onChange={e => setBusca(e.target.value)} placeholder="Buscar por e-mail ou nome" aria-label="Buscar usuário"
@@ -85,7 +208,7 @@ export const AdminScreen: React.FC = () => {
           {filtrados.map(u => {
             const q = quando(u.ultimo_acesso);
             return (
-              <button key={u.uid} onClick={() => setAberto(u)} className="w-full min-w-0 text-left px-4 py-3.5 border-b border-slate-100 active:bg-slate-50 hover:bg-slate-50 flex items-center gap-3">
+              <button key={u.uid} onClick={() => { setErro(''); setAviso(''); setCriando(false); setAberto(u); }} className="w-full min-w-0 text-left px-4 py-3.5 border-b border-slate-100 active:bg-slate-50 hover:bg-slate-50 flex items-center gap-3">
                 <div className="min-w-0 flex-1">
                   <p className="font-bold text-[15px] text-slate-900 leading-snug break-words">{u.nome || u.email}</p>
                   {u.nome && <p className="text-[13px] text-slate-500 break-all leading-snug">{u.email}</p>}
@@ -95,6 +218,7 @@ export const AdminScreen: React.FC = () => {
                   </p>
                 </div>
                 <div className="flex flex-col items-end gap-1.5 shrink-0">
+                  {u.bloqueado && <span className="text-xs font-bold uppercase bg-red-50 text-red-700 rounded-md px-2 py-0.5">bloqueado</span>}
                   {u.admin && <span className="text-xs font-bold uppercase bg-blue-50 text-blue-700 rounded-md px-2 py-0.5">admin</span>}
                   {(u.ilimitado || u.ilimitado_empresa) && <InfinitoIcon className="w-5 h-5 text-emerald-600" aria-label="Créditos infinitos" />}
                 </div>
@@ -176,6 +300,12 @@ export const AdminScreen: React.FC = () => {
               ))}
             </div>
           ))}
+
+          <ContaDoUsuario key={aberto.uid} u={aberto} aoExcluir={avisos => {
+            setUsuarios(prev => (prev || []).filter(x => x.uid !== aberto.uid));
+            setAviso([`${aberto.email || 'A conta'} foi excluída.`, ...avisos].join(' '));
+            setAberto(null);
+          }} />
         </div>
       )}
     </div>

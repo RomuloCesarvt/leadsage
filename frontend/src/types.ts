@@ -707,6 +707,8 @@ export interface UsuarioAdmin {
   admin: boolean;
   ilimitado: boolean;
   ilimitado_empresa?: boolean;
+  /** a entrada foi trancada: uma exclusão começou e não terminou */
+  bloqueado?: boolean;
 }
 
 export interface SaudeDoNumero {
