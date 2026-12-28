@@ -264,7 +264,9 @@ def agendar_proxima_fria(canal: Dict[str, Any], agora: datetime, enviadas_hoje: 
 
 def telefone_whatsapp(bruto: str) -> str:
     """Só dígitos, com 55 na frente quando é número brasileiro sem o país."""
-    d = re.sub(r"\D", "", bruto or "")
+    d = re.sub(r"\D", "", bruto or "").lstrip("0")      # "(014) 99800-3784": o zero do interurbano não faz parte do número
+    if d.startswith("550") and len(d) in (13, 14):
+        d = "55" + d[3:]
     if len(d) in (10, 11):
         d = "55" + d
     return d
@@ -362,7 +364,8 @@ REENTREGA_S = 180   # tarefa entregue ao Conector e sem resultado: volta para a 
 def _disponivel(item: Dict[str, Any], agora: datetime, pendente: str = "pendente") -> bool:
     """Pendente, ou entregue ao Conector há tempo demais sem resposta dele."""
     if item.get("status") == pendente:
-        return True
+        depois = _ler_data(item.get("nao_antes"))
+        return not depois or agora >= depois
     if item.get("status") == "enviando":
         quando = _ler_data(item.get("enviando_em"))
         return bool(quando and (agora - quando).total_seconds() > REENTREGA_S)
@@ -522,6 +525,7 @@ async def enviar_agora(uid: str, item_id: str) -> bool:
     if not item or item.get("canal") != "whatsapp" or item.get("status") not in ("pendente", "falhou", "enviando"):
         return False
     item["status"], item["prioridade"], item["motivo"] = "pendente", 1, ""
+    item.pop("nao_antes", None)          # a pessoa pediu agora: não espera a próxima conferência do número
     await fila_envio._gravar(uid, item)
     return True
 
@@ -531,6 +535,11 @@ _FALHA_DE_CONEXAO = re.compile(r"n[aã]o est[aá] conectado|connection (closed|l
 
 _FALHA_TECNICA = re.compile(r"\[tecnico\]|Data passed to getter|memoize|Evaluation failed|Execution context was destroyed|detached Frame|is not a function|Cannot read prop", re.I)
 _NUMERO_SEM_WHATSAPP = re.compile(r"n[aã]o est[aá] no whatsapp", re.I)
+_NUMERO_INCERTO = re.compile(r"\[incerto\]", re.I)
+CONFERENCIAS_DO_NUMERO = 3           # quantas vezes a mensagem volta sozinha para a fila antes de pedir a sua ajuda
+ESPERA_CONFERENCIA_S = 20 * 60
+MOTIVO_INCERTO = ("O WhatsApp não respondeu se este número existe (acontece quando ele limita as consultas). Não quer dizer que o contato não tenha "
+                  "WhatsApp: toque em Tentar de novo mais tarde ou abra a conversa pelo botão.")
 MOTIVO_TECNICO = ("O WhatsApp Web mudou e o Conector estava com a biblioteca antiga. Feche o Conector e abra de novo (ele atualiza a biblioteca sozinho, cerca de 1 minuto): "
                   "estas mensagens voltam para a fila e saem. Não é restrição do seu número.")
 
@@ -558,7 +567,8 @@ async def reenfileirar_falhas_tecnicas(uid: str) -> int:
         falso_negativo = bool(_NUMERO_SEM_WHATSAPP.search(i.get("motivo") or ""))
         if i.get("canal") == "whatsapp" and i.get("status") == "falhou" and (i.get("falha_tecnica") or falso_negativo):
             i["status"], i["motivo"] = "pendente", ""
-            i.pop("falha_tecnica", None)
+            for campo in ("falha_tecnica", "nao_antes", "conferencias"):
+                i.pop(campo, None)
             await fila_envio._gravar(uid, i)
             voltaram += 1
     return voltaram
@@ -578,9 +588,10 @@ async def registrar_resultado(canal: Dict[str, Any], tarefa_id: str, ok: bool, e
     """
     uid = canal["uid"]
     agora = _agora_dt()
+    incerto = not ok and bool(_NUMERO_INCERTO.search(erro or ""))
     if ok:
         canal["cw_falhas"] = 0
-    elif falha_de_conexao(erro) or falha_tecnica(erro) or _NUMERO_SEM_WHATSAPP.search(erro or ""):
+    elif incerto or falha_de_conexao(erro) or falha_tecnica(erro) or _NUMERO_SEM_WHATSAPP.search(erro or ""):
         pass  # conexão caída, defeito técnico do WhatsApp Web ou número que não tem WhatsApp: nada disso é sinal de número restrito, então não pausa
     else:
         canal["cw_falhas"] = int(canal.get("cw_falhas") or 0) + 1
@@ -598,6 +609,18 @@ async def registrar_resultado(canal: Dict[str, Any], tarefa_id: str, ok: bool, e
                 item = await fila_envio.obter(uid, item_id) or item
                 item["enviado_por"] = "conector"
                 await fila_envio._gravar(uid, item)
+        elif incerto:
+            # nada foi enviado: não gasta o limite do dia, e a mensagem volta sozinha mais tarde
+            if canal.get("cw_frio_dia") == agora.strftime("%Y-%m-%d"):
+                canal["cw_frio_n"] = max(0, int(canal.get("cw_frio_n") or 0) - 1)
+            n = int(item.get("conferencias") or 0) + 1
+            if n < CONFERENCIAS_DO_NUMERO:
+                item.update({"status": "pendente", "motivo": "", "conferencias": n,
+                             "nao_antes": (agora + timedelta(seconds=ESPERA_CONFERENCIA_S * n)).isoformat()})
+            else:
+                item.update({"status": "falhou", "motivo": MOTIVO_INCERTO, "conferencias": 0})
+                item.pop("nao_antes", None)
+            await fila_envio._gravar(uid, item)
         else:
             item["status"] = "falhou"
             item["motivo"] = (MOTIVO_TECNICO if falha_tecnica(erro) else (erro or "o WhatsApp não aceitou a mensagem"))[:260]
@@ -614,7 +637,7 @@ async def registrar_resultado(canal: Dict[str, Any], tarefa_id: str, ok: bool, e
     s["status"] = "enviado" if ok else "falhou"
     s["tentativas"] = int(s.get("tentativas") or 0) + 1
     if not ok:
-        s["erro"] = (erro or "")[:200]
+        s["erro"] = _NUMERO_INCERTO.sub("", erro or "").strip()[:200]
     await _gravar(uid, s)
     await _marcar_entrega_na_conversa(uid, s, ok, erro)
     return True

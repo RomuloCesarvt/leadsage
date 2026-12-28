@@ -584,3 +584,51 @@ test('a concessão leva o endereço do serviço para o LeadSage', async () => {
     assert.equal(corpos[0].seg, 'segredo-bem-longo-123');
   } finally { srv.close(); }
 });
+
+// ------------------------------------------------------------------ o número existe no WhatsApp?
+
+import { conferirNumero } from './adaptador-baileys.mjs';
+import { VERSAO_NUVEM } from './servidor.mjs';
+
+/** O WhatsApp de mentira: `respostas` são as listas devolvidas a cada consulta (função = lança erro). */
+const sockQueResponde = (...respostas) => {
+  const s = { user: { id: '5514999019705:12@s.whatsapp.net' }, consultas: [], executeUSyncQuery: async (q) => {
+    s.consultas.push(q.users.map((u) => u.phone));
+    const r = respostas[Math.min(s.consultas.length, respostas.length) - 1];
+    if (typeof r === 'function') return r();
+    return r && { list: r.map(([n, contact]) => ({ id: `${n}@s.whatsapp.net`, contact })) };
+  } };
+  return s;
+};
+const NOS = ['5514999019705', true];
+const rapido = { dorme: async () => {}, prazoMs: 50 };
+
+test('número: existe com o 9 ou só sem o 9, e a mensagem vai para o endereço que o WhatsApp devolveu', async () => {
+  assert.deepEqual(await conferirNumero(sockQueResponde([['5514998003784', true], NOS]), '5514998003784', rapido), { jid: '5514998003784@s.whatsapp.net' });
+  const s = sockQueResponde([['5581998003784', false], ['558198003784', true], NOS]);
+  assert.deepEqual(await conferirNumero(s, '5581998003784', rapido), { jid: '558198003784@s.whatsapp.net' });
+  assert.deepEqual(s.consultas[0], ['+5581998003784', '+558198003784', '+5514999019705']);
+});
+
+test('número: "não tem WhatsApp" só quando o WhatsApp respondeu e o nosso número confirma que a consulta vale', async () => {
+  const s = sockQueResponde([['551432221100', false], NOS]);
+  assert.deepEqual(await conferirNumero(s, '551432221100', rapido), { nao: true });
+  assert.equal(s.consultas.length, 1);
+});
+
+test('número: lista vazia, erro, demora ou consulta que nega até o nosso número é "não sei", nunca "não tem"', async () => {
+  for (const r of [[], undefined, () => { throw new Error('rate-overlimit'); }, () => new Promise(() => {}), [['5514998003784', false], ['5514999019705', false]], [['5514998003784', false]]]) {
+    const s = sockQueResponde(r);
+    assert.deepEqual(await conferirNumero(s, '5514998003784', rapido), { incerto: true });
+    assert.equal(s.consultas.length, 3);
+  }
+});
+
+test('número: sem resposta na primeira consulta, a segunda resolve', async () => {
+  assert.deepEqual(await conferirNumero(sockQueResponde([], [['5514998003784', true], NOS]), '5514998003784', rapido), { jid: '5514998003784@s.whatsapp.net' });
+});
+
+test('versão da nuvem cabe no aviso ao LeadSage e não parece um Conector antigo', () => {
+  assert.match(VERSAO_NUVEM, /^\d+\.\d+\.\d+\.\d+$/);
+  assert.ok(VERSAO_NUVEM.length <= 20);
+});

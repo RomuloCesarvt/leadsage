@@ -2647,7 +2647,7 @@ async def conector_ping(req: ConectorPing, request: Request):
     canal = await _canal_do_conector(request)
     agora_dt = datetime.now(timezone.utc)
     visto = conector_whatsapp._ler_data(canal.get("cw_visto"))
-    mudou = (req.numero and req.numero != canal.get("cw_numero")) or (req.status != canal.get("cw_status", "")) \
+    mudou = (req.numero and req.numero != canal.get("cw_numero")) or (req.status != canal.get("cw_status", "")) or (req.versao != canal.get("cw_versao", "")) \
         or (req.status != "ready" and (req.mensagem or "") != canal.get("cw_etapa", ""))
     if mudou or not visto or (agora_dt - visto).total_seconds() > 80:
         canal["cw_visto"] = agora_dt.isoformat()

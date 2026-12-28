@@ -14,7 +14,7 @@ import http from 'node:http';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  clienteLeadsage, criarAgrupador, criarHistorico, enviarPendentes, entregarMensagem, entregarMinha, tentarDeNovo, tratarChat,
+  VERSAO, clienteLeadsage, criarAgrupador, criarHistorico, enviarPendentes, entregarMensagem, entregarMinha, tentarDeNovo, tratarChat,
 } from '../conector/leadsage-conector.mjs';
 import { iniciarBaileys } from './adaptador-baileys.mjs';
 import { authRemoto, guardaRemota, ESPERA_HISTORICO_MS } from './auth-remoto.mjs';
@@ -62,6 +62,9 @@ export function criarApiChat({ gerente, segredo }) {
   };
 }
 
+/** Sobe quando o envio da nuvem é corrigido: ao ver a versão mudar, o LeadSage devolve para a fila o que falhou por defeito nosso. */
+export const VERSAO_NUVEM = `${VERSAO}.2`;
+
 export class Sessao {
   constructor({ uid, chave, site, dados, aviso, fabrica = iniciarBaileys, authFabrica = null, segredo = '' }) {
     this.segredo = segredo;
@@ -83,7 +86,7 @@ export class Sessao {
 
   async empurrar() {
     const e = this.estado;
-    const p = await this.ls.ping(e.numero, e.fase === 'pronto' ? 'ready' : e.fase, { fase: e.fase, qr: e.fase === 'qr' ? e.qr : '', codigo: e.codigo });
+    const p = await this.ls.ping(e.numero, e.fase === 'pronto' ? 'ready' : e.fase, { versao: VERSAO_NUVEM, fase: e.fase, qr: e.fase === 'qr' ? e.qr : '', codigo: e.codigo });
     this.ultimoPing = Date.now();
     if (!p?.ok) {
       // sem isto, um ping recusado (chave que não vale, banco fora) deixava a tela em "aguardando" sem nenhuma pista
@@ -223,7 +226,7 @@ export class Sessao {
     this.agrupador = criarAgrupador((c) => this.responderAgora(c));
 
     try {
-      const p0 = await this.ls.ping('', 'iniciando', { fase: 'iniciando' });
+      const p0 = await this.ls.ping('', 'iniciando', { versao: VERSAO_NUVEM, fase: 'iniciando' });
       this.lerPing(p0);
       this.pareando = this.pedidos.parear || '';
       await this.ligar(this.pareando);

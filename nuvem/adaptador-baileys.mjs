@@ -11,7 +11,7 @@ import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import * as B from '@whiskeysockets/baileys';
 import pino from 'pino';
-import { criarDigitando, criarGuardaDeEnvios } from '../conector/leadsage-conector.mjs';
+import { criarDigitando, criarGuardaDeEnvios, variantesDoNumero } from '../conector/leadsage-conector.mjs';
 
 const makeWASocket = B.default?.default || B.default || B.makeWASocket;
 const dormir = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -54,6 +54,37 @@ export function paraChatId(jid) {
   const limpo = String(usuario || '').split(':')[0];
   if (servidor === 's.whatsapp.net') return `${limpo}@c.us`;
   return `${limpo}@${servidor || ''}`;
+}
+
+const finalDoNumero = (jid) => String(jid || '').split('@')[0].split(':')[0].slice(-8);
+const comPrazo = (p, ms) => {
+  let t;
+  return Promise.race([p, new Promise((_, nao) => { t = setTimeout(() => nao(new Error('sem resposta')), ms); })]).finally(() => clearTimeout(t));
+};
+
+/**
+ * Este número tem WhatsApp? Devolve { jid } (tem), { nao: true } (o WhatsApp disse que não) ou { incerto: true } (não deu para saber).
+ *
+ * `sock.onWhatsApp` devolve a mesma lista vazia quando o número não existe e quando o WhatsApp não respondeu sobre ele (consultas demais, conexão
+ * instável): números bons saíam como "não está no WhatsApp". Aqui a resposta crua é lida, com e sem o 9, e o NOSSO número vai junto na
+ * consulta: ele com certeza tem WhatsApp, então se nem ele volta como existente, o "não" dos outros não vale nada.
+ */
+export async function conferirNumero(sock, telefone, { esperas = [2000, 5000], prazoMs = 12000, dorme = dormir } = {}) {
+  const nosso = String(sock?.user?.id || '').split('@')[0].split(':')[0].replace(/\D/g, '');
+  for (let n = 0; ; n++) {
+    try {
+      const consulta = new B.USyncQuery().withContactProtocol();
+      for (const v of [...variantesDoNumero(telefone), ...(nosso ? [nosso] : [])]) consulta.withUser(new B.USyncUser().withPhone(`+${v}`));
+      const lista = (await comPrazo(sock.executeUSyncQuery(consulta), prazoMs))?.list || [];
+      const ehNosso = (x) => nosso && finalDoNumero(x.id) === finalDoNumero(nosso);
+      const achado = lista.find((x) => x.contact === true && !ehNosso(x)) || (finalDoNumero(telefone) === finalDoNumero(nosso) && lista.find((x) => x.contact === true));
+      if (achado) return { jid: achado.id };
+      const confiavel = Boolean(nosso) && lista.some((x) => ehNosso(x) && x.contact === true);
+      if (confiavel && lista.some((x) => !ehNosso(x) && x.contact === false)) return { nao: true };
+    } catch { /* sem resposta: tenta de novo */ }
+    if (n >= esperas.length) return { incerto: true };
+    await dorme(esperas[n]);
+  }
 }
 
 export function paraJid(chatId) {
@@ -338,8 +369,9 @@ export async function iniciarBaileys({ dir, parear = '', aoQr, aoCodigo, aoPront
         else if (String(telefone).length >= 14) jid = `${telefone}@lid`;
         else {
           // número novo: confere se existe no WhatsApp (número inválido pesa contra a conta)
-          const [r] = (await sock.onWhatsApp(telefone)) || [];
-          if (!r?.exists) return { ok: false, erro: 'Esse número não está no WhatsApp.' };
+          const r = await conferirNumero(sock, telefone);
+          if (r.nao) return { ok: false, erro: 'Esse número não está no WhatsApp.' };
+          if (!r.jid) return { ok: false, erro: '[incerto] O WhatsApp não respondeu se esse número existe.' };
           jid = r.jid;
         }
         const espera = Math.min(9000, Math.max(0, Number(digitandoMs) || 0));
