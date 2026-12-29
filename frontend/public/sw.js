@@ -53,6 +53,9 @@ self.addEventListener('fetch', evento => {
   // edita. Nunca guardar em cache.
   if (url.pathname.startsWith('/s/') || url.pathname.startsWith('/api/')) return;
 
+  // Vídeos dos tutoriais: o navegador pede em pedaços (Range); passa direto, sem o worker no meio.
+  if (url.pathname.startsWith('/tutoriais/')) return;
+
   if (temHashNoNome(url)) {
     evento.respondWith(
       caches.match(req).then(

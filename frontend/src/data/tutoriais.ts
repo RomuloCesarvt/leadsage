@@ -3,6 +3,8 @@
  * Cada tutorial tem passos numerados, dicas e, quando faz sentido, a tela onde se faz aquilo (botão "Abrir").
  * Se uma tela ou um limite mudar, o teste (tutoriais.test.ts) confere as telas citadas; os números abaixo vêm do código.
  */
+import { DURACAO_DOS_VIDEOS } from './duracaoDosVideos';
+
 export type TelaId =
   | 'dashboard' | 'hero' | 'results' | 'workspace' | 'pipeline' | 'history' | 'ai-outreach' | 'conversas' | 'fila' | 'robo' | 'equipe'
   | 'proposals' | 'contracts' | 'calculator' | 'create-site' | 'my-sites' | 'notifications' | 'settings' | 'subscription';
@@ -112,9 +114,9 @@ export const CATEGORIAS: CategoriaDeTutorial[] = [
         id: 'criar-site', titulo: 'Criar e editar um site (Criar Site e Meus Sites)', tempo: '5 min', tela: 'create-site', telaRotulo: 'Abrir Criar Site',
         resumo: 'Para fazer o site de um cliente de verdade ou refinar uma prévia.',
         passos: [
-          'Abra "Criar Site". No alto, em "Começar a partir de um lead", busque pelo nome e escolha o lead: cada modelo aparece já com o nome, as cores, os serviços, o endereço e as fotos do ramo dele. Ou deixe "Criar do zero".',
-          'Escolha o modelo (layout) que combina com o negócio e edite textos, cores, fotos, logo e serviços.',
-          'Salve. O site aparece em "Meus Sites".',
+          'Abra "Criar Site". No alto, em "Começar a partir de um lead", busque pelo nome e escolha o lead: o site já abre no modelo indicado para o ramo, com o nome, as cores, os serviços, o endereço e as fotos dele. Ou deixe "Criar do zero".',
+          'Para ver os outros modelos com os dados do lead, clique em "Trocar layout". Depois edite textos, cores, fotos, logo e serviços.',
+          'Clique em "Publicar". O site aparece em "Meus Sites".',
           'Em Meus Sites você vê o site, copia o link para mandar ao cliente, baixa o .html ou exclui.',
         ],
         dicas: ['Há modelos pensados por ramo (clínicas, restaurantes, advocacia, pets, imóveis, oficinas e outros).'],
@@ -399,6 +401,13 @@ export const CATEGORIAS: CategoriaDeTutorial[] = [
     ],
   },
 ];
+
+/** O vídeo de cada tutorial, gravado nas telas do app: o arquivo tem o id do tutorial (frontend/public/tutoriais). */
+export const videoDoTutorial = (id: string) => ({ video: `/tutoriais/${id}.mp4`, capa: `/tutoriais/${id}.jpg`, legenda: `/tutoriais/${id}.vtt` });
+export const duracaoDoVideo = (id: string): string => {
+  const s = Math.round(DURACAO_DOS_VIDEOS[id] || 0);
+  return s ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : '';
+};
 
 export const totalDeTutoriais = (): number => CATEGORIAS.reduce((n, c) => n + c.tutoriais.length, 0);
 

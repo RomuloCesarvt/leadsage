@@ -1,0 +1,22 @@
+WEBVTT
+
+00:00.250 --> 00:02.357
+Coloque o robô para atender no Telegram.
+
+00:02.777 --> 00:06.436
+No Telegram, procure por Bot Father e envie o comando new bot.
+
+00:06.936 --> 00:09.121
+Escolha o nome e o usuário do seu bot.
+
+00:09.621 --> 00:12.426
+Ele devolve um código, chamado token. Copie.
+
+00:12.926 --> 00:15.854
+No LeadSage, em Robô de Atendimento, cole o token.
+
+00:17.736 --> 00:19.191
+E clique em Conectar bot.
+
+00:19.836 --> 00:24.141
+Agora divulgue o link do bot. Quem apertar Iniciar já conversa com o robô.

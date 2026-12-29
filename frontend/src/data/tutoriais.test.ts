@@ -1,4 +1,5 @@
-import { CATEGORIAS, TELAS_VALIDAS, buscarTutoriais, totalDeTutoriais } from './tutoriais';
+import { existsSync } from 'node:fs';
+import { CATEGORIAS, TELAS_VALIDAS, buscarTutoriais, duracaoDoVideo, totalDeTutoriais, videoDoTutorial } from './tutoriais';
 
 let falhas = 0;
 const ok = (nome: string, cond: boolean) => { console.log(`  ${cond ? 'PASS' : 'FAIL'}  ${nome}`); if (!cond) falhas++; };
@@ -13,6 +14,7 @@ ok('busca sem acento acha "regua"', buscarTutoriais('regua').some(c => c.tutoria
 ok('busca por "instagram" acha o tutorial do canal', buscarTutoriais('instagram').flatMap(c => c.tutoriais).some(t => t.id === 'instagram'));
 ok('busca vazia devolve tudo', buscarTutoriais('  ').length === CATEGORIAS.length);
 ok('busca sem resultado devolve vazio', buscarTutoriais('zzzxxyy').length === 0);
+ok('todo tutorial tem vídeo, capa, legenda e duração', todos.every(t => Object.values(videoDoTutorial(t.id)).every(f => existsSync(`public${f}`)) && /^\d:\d\d$/.test(duracaoDoVideo(t.id))));
 // o que os tutoriais afirmam tem de bater com o produto
 const texto = todos.flatMap(t => [t.titulo, ...t.passos, ...(t.dicas || []), t.atencao || '']).join(' ');
 ok('régua de 2 e 5 dias úteis', /2 dias úteis/.test(texto) && /5 dias úteis/.test(texto));
