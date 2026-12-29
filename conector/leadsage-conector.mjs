@@ -22,7 +22,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
-export const VERSAO = '3.0.10';
+export const VERSAO = '3.0.11';
 
 // O WhatsApp Web muda de tempos em tempos e a biblioteca quebra no envio com erros como
 // "Data passed to getter must include an id property (it's how we memoize) but got undefined".
@@ -645,6 +645,21 @@ export async function liberarPastaDaSessao(pasta, plataforma = process.platform)
   }
 }
 
+/**
+ * Espera o sinal de vida (QR, código ou login), o erro da abertura ou o limite. Devolve o erro ('' se não houve).
+ *
+ * A pausa entre as conferências é sempre de verdade. Antes o laço disputava a promessa da abertura com a pausa: quando a abertura
+ * terminava bem ANTES de o QR chegar, a disputa se resolvia na hora, para sempre. O Node nunca voltava a atender eventos (nem o QR)
+ * e cada volta criava um temporizador novo, até cair com "JavaScript heap out of memory".
+ */
+export async function esperarSinal({ rodando, chegou, limiteMs, passoMs = 500 }) {
+  let erro = '';
+  Promise.resolve(rodando).then((r) => { erro = r || ''; }, (e) => { erro = String(e?.message || e); });
+  const inicio = Date.now();
+  while (!chegou() && !erro && Date.now() - inicio < limiteMs) await dormir(passoMs);
+  return erro;
+}
+
 /** Liga o WhatsApp Web. Devolve um adaptador { enviar, parar } e chama os ouvintes. */
 async function iniciarWhatsApp({ aoQr, aoPronto, aoCair, aoReceber, aoMinha = () => {}, aoCodigo = () => {}, aoEtapa = () => {}, parear = '' }) {
   const envios = criarGuardaDeEnvios();
@@ -748,13 +763,9 @@ async function iniciarWhatsApp({ aoQr, aoPronto, aoCair, aoReceber, aoMinha = ()
     let ultimoErro = '';
     for (let n = 1; n <= 3 && !parado; n++) {
       aoEtapa(n === 1 ? 'Abrindo o WhatsApp Web…' : `Abrindo o WhatsApp Web de novo (tentativa ${n} de 3)…`);
-      const inicio = Date.now();
       const rodando = abrir().then(() => '', (e) => String(e?.message || e).slice(0, 200));
       // espera o sinal de vida ou o erro, até o limite
-      while (!vivo && !parado && Date.now() - inicio < LIMITE_MS) {
-        const r = await Promise.race([rodando, dormir(1000).then(() => null)]);
-        if (r) { ultimoErro = r; break; }
-      }
+      ultimoErro = await esperarSinal({ rodando, chegou: () => vivo || parado, limiteMs: LIMITE_MS }) || ultimoErro;
       if (vivo || parado) return;
       ultimoErro = ultimoErro || 'o WhatsApp Web não abriu em 5 minutos';
       log(`Abertura do WhatsApp Web falhou (${ultimoErro}).`);

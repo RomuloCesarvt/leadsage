@@ -7,7 +7,7 @@
   "engines": { "node": ">=18" },
   "scripts": {
     "start": "node leadsage-conector.mjs",
-    "test": "node --test teste.mjs teste-chat.mjs teste-historico.mjs"
+    "test": "node --test teste.mjs teste-chat.mjs teste-historico.mjs teste-abertura.mjs"
   },
   "dependencies": {
     "qrcode": "^1.5.4",
