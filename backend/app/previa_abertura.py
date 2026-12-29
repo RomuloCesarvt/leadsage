@@ -83,9 +83,9 @@ async def registrar(slug: str, user_agent: Optional[str]) -> Optional[Dict[str, 
             return None
         atual = await robo_store._sql_get(_chave(slug))
         novo = _contar(atual, dono, slug, _agora())
-        novo["primeira_visita_agora"] = not atual
-        await robo_store._sql_put(_chave(slug), dono["uid"], TIPO, {k: v for k, v in novo.items() if k != "primeira_visita_agora"})
-        return novo
+        await robo_store._sql_put(_chave(slug), dono["uid"], TIPO, novo)
+        return {**novo, "primeira_visita_agora": not atual, "dono_uid": dono["uid"],
+                "nova_visita": novo["visitas"] > int((atual or {}).get("visitas") or 0)}
     except Exception as exc:  # contar é reforço: jamais pode derrubar a página que o cliente quer ver
         print(f"Abertura da prévia não registrada ({slug}): {type(exc).__name__}")
         return None

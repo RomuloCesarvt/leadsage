@@ -1,6 +1,7 @@
 import { comModoLocal, esquecerModoNovo, espacoDoModo, lerModoLocal, lerModoNovo, modoDaConta } from '../lib/modoDaConta';
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { api, definirModoAtivo } from '../services/api';
+import { aplicarModoDoEndereco, conferirAvisosDoCelular } from '../lib/avisosNoCelular';
 import type { User as FirebaseUser } from 'firebase/auth';
 import { onAuthStateChanged } from 'firebase/auth';
 import { auth } from '../lib/firebase';
@@ -168,6 +169,8 @@ function lerLeadsDoDono(uid: string): LeadItem[] {
   }
 }
 
+const TELAS_DO_ENDERECO: Record<string, string> = { 'nova-busca': 'hero', leads: 'workspace', robo: 'robo', conversas: 'conversas', avisos: 'notifications' };
+
 export const AppContext = createContext<AppContextType | undefined>(undefined);
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -202,8 +205,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // os dois caiam no painel inicial como se nada tivesse acontecido.
   const [viewState, setViewState] = useState<string>(() => {
     const pedida = new URLSearchParams(window.location.search).get('tela') || '';
-    const telas: Record<string, string> = { 'nova-busca': 'hero', leads: 'workspace', robo: 'robo', conversas: 'conversas' };
-    return telas[pedida] || 'dashboard';
+    return TELAS_DO_ENDERECO[pedida] || 'dashboard';
   });
   const [siteEmEdicao, setSiteEmEdicao] = useState<any | null>(null);
   const [propostaInicial, setPropostaInicial] = useState<any | null>(null);
@@ -235,6 +237,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         lembrarSessao(currentUser.uid, currentUser.email);
         void pedirArmazenamentoDurável();   // o navegador não apaga o login quando faltar espaço
         // o modo que a pessoa usava neste aparelho decide de qual espaço de trabalho abrir (o perfil do servidor confirma logo em seguida)
+        aplicarModoDoEndereco(currentUser.uid);   // veio de um aviso do outro modo (?modo=empresa)
         const modoDoAparelho = lerModoLocal(currentUser.uid) ?? 'agencia';
         definirModoAtivo(modoDoAparelho);
         setLeads(lerLeadsDoDono(espacoDoModo(currentUser.uid, modoDoAparelho)));
@@ -444,6 +447,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setDonoDosLeads(espacoAtual);
     setHistory([]);
   }
+  // Avisos no celular: confere o cadastro deste aparelho ao entrar e atende o toque num aviso com o app já aberto.
+  useEffect(() => { if (user?.id) void conferirAvisosDoCelular(); }, [user?.id]);
+  useEffect(() => {
+    if (!user?.id || typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
+    const aoTocar = (e: MessageEvent) => {
+      if (e.data?.tipo !== 'leadsage-abrir') return;
+      const { tela, modo } = e.data;
+      if (modo && modo !== modoEfetivo) window.location.assign(`/?tela=${encodeURIComponent(tela)}&modo=${encodeURIComponent(modo)}`);
+      else if (TELAS_DO_ENDERECO[tela]) setViewState(TELAS_DO_ENDERECO[tela]);
+    };
+    navigator.serviceWorker.addEventListener('message', aoTocar);
+    return () => navigator.serviceWorker.removeEventListener('message', aoTocar);
+  }, [user?.id, modoEfetivo]);
+
   const ultimoEspaco = useRef<string | null>(null);
   useEffect(() => {
     if (!espacoAtual) return;

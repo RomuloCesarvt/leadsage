@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../services/api';
 import type { Aviso } from '../types';
+import { avisosDoCelularLigados } from './avisosNoCelular';
 
 const CHAVE_VISTO = 'leadsage_avisos_visto';
 const A_CADA_MS = 60_000;
@@ -23,6 +24,7 @@ function publicar(novo: Estado) {
 /** Avisa pelo sistema (se a pessoa permitiu) o que chegou desde a última consulta. */
 function avisarNoNavegador(novos: Aviso[]) {
   try {
+    if (avisosDoCelularLigados()) return;   // o servidor já avisa este aparelho: não repete
     if (typeof Notification === 'undefined' || Notification.permission !== 'granted' || !novos.length) return;
     const primeiro = novos[0];
     new Notification(novos.length > 1 ? `${novos.length} avisos novos no LeadSage` : primeiro.titulo, {

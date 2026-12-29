@@ -7,7 +7,7 @@ import { useCelular } from '../lib/useCelular';
 const CHAVE = 'leadsage_instalar_depois';
 const DESCANSO_MS = 30 * 24 * 3600 * 1000;
 
-const PassoAPasso: React.FC<{ fechar: () => void }> = ({ fechar }) => {
+export const PassoAPasso: React.FC<{ fechar: () => void }> = ({ fechar }) => {
   const aparelho = aparelhoDe(navigator.userAgent, navigator.maxTouchPoints);
   const outro = dentroDeOutroApp(navigator.userAgent);
   const endereco = window.location.host;

@@ -3,6 +3,7 @@ import { Bell, ArrowRight, Sparkles, Eye, UserRound, MessageCircle, CalendarCloc
 import { useApp } from '../../context/AppContext';
 import { marcarAvisosComoVistos, useAvisos } from '../../lib/avisos';
 import type { Aviso } from '../../types';
+import { AvisosNoCelular } from '../AvisosNoCelular';
 
 const ICONE = { previa: Eye, humano: UserRound, resposta: MessageCircle, reuniao: CalendarClock } as const;
 const COR = { previa: 'bg-violet-50 text-violet-600', humano: 'bg-rose-50 text-rose-600', resposta: 'bg-emerald-50 text-emerald-600', reuniao: 'bg-amber-50 text-amber-600' } as const;
@@ -20,7 +21,6 @@ export const NotificationsScreen: React.FC = () => {
   const { setViewState } = useApp() as any;
   const { avisos, visto, carregado } = useAvisos();
   const [vistoAoAbrir, setVistoAoAbrir] = useState<string | null>(null);
-  const [permissao, setPermissao] = useState<string>(() => (typeof Notification === 'undefined' ? 'indisponivel' : Notification.permission));
 
   // o que era novo ao abrir fica destacado; só depois a lista é marcada como vista
   useEffect(() => {
@@ -40,17 +40,11 @@ export const NotificationsScreen: React.FC = () => {
         <p className="text-slate-500 text-sm mt-1">O que está acontecendo com seus leads agora e as novidades da plataforma.</p>
       </div>
 
+      <AvisosNoCelular tipo="ajuste" />
+
       <section className="mb-8" aria-label="Avisos dos seus leads">
         <div className="flex items-center justify-between mb-3 gap-3">
           <h2 className="text-sm font-bold uppercase tracking-wider text-slate-500">Seus leads</h2>
-          {permissao === 'default' && (
-            <button
-              onClick={async () => setPermissao(await Notification.requestPermission())}
-              className="text-sm font-semibold text-blue-600 hover:text-blue-700"
-            >
-              Avisar também no navegador
-            </button>
-          )}
         </div>
         {!carregado ? (
           <p className="text-sm text-slate-400">Carregando…</p>

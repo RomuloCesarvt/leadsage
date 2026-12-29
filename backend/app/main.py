@@ -11,6 +11,7 @@ from typing import List, Dict, Any, Optional
 from pydantic import BaseModel, Field
 from fastapi import FastAPI, HTTPException, Query, Depends, Request
 from fastapi.responses import Response, JSONResponse
+from starlette.background import BackgroundTask
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
@@ -1010,8 +1011,10 @@ async def site_publico(slug: str, request: Request):
     if not html:
         raise HTTPException(status_code=404, detail="Site não encontrado.")
     # quem abriu a prévia é o sinal de interesse mais forte do robô (o robô de miniatura do WhatsApp não conta)
-    await previa_abertura.registrar(slug, request.headers.get("user-agent"))
+    abertura = await previa_abertura.registrar(slug, request.headers.get("user-agent"))
     return Response(
+        # depois de entregar a página: quem abriu a prévia nunca espera o aviso do dono
+        background=BackgroundTask(avisos_push.da_previa, abertura["dono_uid"], abertura) if abertura and abertura.get("nova_visita") else None,
         content=html,
         media_type="text/html; charset=utf-8",
         headers={
@@ -3331,9 +3334,10 @@ def get_suggested_niches():
     ]
 
 
-from app import admin_painel, equipe, nuvem_auth  # noqa: E402
+from app import admin_painel, avisos_push, equipe, nuvem_auth  # noqa: E402
 app.include_router(admin_painel.router)
 app.include_router(equipe.router)
+app.include_router(avisos_push.router)
 
 
 from app import spa  # noqa: E402

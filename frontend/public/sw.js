@@ -39,6 +39,37 @@ self.addEventListener('activate', evento => {
   );
 });
 
+/** Aviso no celular: chega com o app fechado. O texto vem pronto do servidor (avisos_push.py). */
+self.addEventListener('push', evento => {
+  let d = {};
+  try { d = evento.data ? evento.data.json() : {}; } catch { /* aviso sem texto: usa o padrão */ }
+  evento.waitUntil(
+    self.registration.showNotification(d.titulo || 'LeadSage', {
+      body: d.texto || 'Você tem uma novidade no LeadSage.',
+      icon: '/icon-192.png',
+      badge: '/badge-96.png',
+      tag: d.marca || 'leadsage',
+      renotify: true,
+      data: { url: d.url || '/' },
+    })
+  );
+});
+
+self.addEventListener('notificationclick', evento => {
+  evento.notification.close();
+  const destino = new URL(evento.notification.data?.url || '/', self.location.origin);
+  if (destino.origin !== self.location.origin) return;
+  evento.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async janelas => {
+      // só o app: a prévia de um site (/s/...) aberta em outra aba não serve
+      const aberta = janelas.find(j => new URL(j.url).pathname === '/');
+      if (!aberta) return self.clients.openWindow(destino.href);
+      aberta.postMessage({ tipo: 'leadsage-abrir', tela: destino.searchParams.get('tela') || '', modo: destino.searchParams.get('modo') || '' });
+      return aberta.focus();
+    })
+  );
+});
+
 /** Assets de build levam hash no nome: o conteúdo nunca muda. */
 const temHashNoNome = url => /\/assets\/[^/]+-[A-Za-z0-9_-]{8,}\.(js|css|woff2?)$/.test(url.pathname);
 

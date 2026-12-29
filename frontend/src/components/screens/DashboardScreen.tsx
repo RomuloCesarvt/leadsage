@@ -8,6 +8,7 @@ import { useApp } from '../../context/AppContext';
 import { PrecisaDeVoce } from '../PrecisaDeVoce';
 import { CartaoRetrospectiva } from '../CartaoRetrospectiva';
 import { InstalarApp } from '../InstalarApp';
+import { AvisosNoCelular } from '../AvisosNoCelular';
 import { pedirFiltroDoPipeline, pedirBuscaDeLeads } from '../../lib/atalhosDoPainel';
 
 export const DashboardScreen: React.FC = () => {
@@ -66,6 +67,7 @@ export const DashboardScreen: React.FC = () => {
       </div>
 
       <InstalarApp tipo="cartao" />
+      <AvisosNoCelular tipo="convite" />
       <CartaoRetrospectiva />
 
       {/* Row 1: 3 Big Cards */}

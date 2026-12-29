@@ -325,6 +325,12 @@ export const api = {
     return await fetchWithToken('/robo/conversas');
   },
 
+  async celularChave(): Promise<string> {
+    return (await fetchWithToken('/avisos/celular'))?.chave || '';
+  },
+  async celular(acao: '' | '/desligar' | '/teste', aparelho: { endpoint: string; p256dh?: string; auth?: string }): Promise<void> {
+    await fetchWithToken(`/avisos/celular${acao}`, { method: 'POST', body: JSON.stringify(aparelho) });
+  },
   async avisos(): Promise<Aviso[]> {
     const r = await fetchWithToken('/avisos');
     return Array.isArray(r?.avisos) ? r.avisos : [];

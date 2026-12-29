@@ -574,7 +574,12 @@ async def processar(
     chave = f"{cfg['uid']}:{robo_store.id_da_conversa(msg.canal, msg.contato)}"
     trava = _TRAVAS.setdefault(chave, asyncio.Lock())
     async with trava:
-        return await _processar(cfg, msg, gerar, enviar, reprocessar, adiar, contexto)
+        conversa = await _processar(cfg, msg, gerar, enviar, reprocessar, adiar, contexto)
+    # fora da trava: avisar no celular pode levar alguns segundos e não pode segurar a próxima mensagem do mesmo contato
+    from app import avisos_push
+    await avisos_push.da_conversa(cfg["uid"], conversa, robo_ligado=bool(cfg.get("ativo")), adiar=adiar,
+                                  transitorio=_motivo_transitorio(conversa.get("motivo", "")))
+    return conversa
 
 
 async def _processar(

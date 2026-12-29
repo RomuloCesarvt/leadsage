@@ -15,6 +15,7 @@ import { modoDaConta } from '../lib/modoDaConta';
 import { useApp } from '../context/AppContext';
 import { api } from '../services/api';
 import { signOut } from 'firebase/auth';
+import { desligarAvisosDoCelular } from '../lib/avisosNoCelular';
 import { esquecerSessao } from '../lib/sessao';
 import { auth } from '../lib/firebase';
 
@@ -185,6 +186,7 @@ export const ProfileModal: React.FC = () => {
           <button
             type="button"
             onClick={async () => {
+              await desligarAvisosDoCelular();   // o próximo a entrar neste aparelho não pode receber avisos desta conta
               esquecerSessao();   // saída de propósito: o app não estranha a falta de login no próximo F5
               await signOut(auth);
               fechar();
