@@ -13,6 +13,8 @@
 export type Servico = {
   titulo: string;
   descricao: string;
+  /** foto deste serviço (endereço https), quando há uma que mostra exatamente ele */
+  foto?: string;
 };
 
 export type Depoimento = {

@@ -230,7 +230,7 @@ ${servicos.length ? `<section class="sec" id="servicos"><div class="wrap"><div c
   ${foto2 ? `<div class="foto"><img src="${foto2}" alt="${esc(d.empresa)}" loading="lazy"></div>` : ''}
   <div><span class="eyebrow">Nossa história</span><h2>${esc(d.empresa)}</h2><p>${sobreTxt}</p></div>
 </div></section>
-${galeriaHtml(d, 'galeria', 'Um pouco do nosso espaço')}
+${galeriaHtml(d, 'galeria', 'Em fotos')}
 ${depoimentosHtml(d, 'vozes', 'Palavras de quem já esteve aqui')}
 ${blocoContato(d, 'contato', 'Vamos marcar o seu horário?', 'Chame no WhatsApp e escolhemos juntos o melhor dia.')}
 ${fim(d, rodapePremium(d))}`);

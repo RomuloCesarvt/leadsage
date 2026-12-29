@@ -185,14 +185,14 @@ figure,blockquote,.galeria figure,[class*="cart"],[class*="card"],[class*="caixa
 [class*="bloco"],[class*="item"],[class*="servico"]{border-radius:${c.caixa}}
 `;
 };
-var documento = (d, css, corpo) => `<!DOCTYPE html>
+var documento = (d, css2, corpo) => `<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(d.empresa)}${d.categoria ? ` \u2014 ${esc(d.categoria)}` : ""}</title>
 <meta name="description" content="${esc(d.slogan || d.sobre).slice(0, 155)}">
-<style>${cssBase(d)}${css}${cssIdentidade(d)}${d.selo ? cssSelo : ""}</style>
+<style>${cssBase(d)}${css2}${cssIdentidade(d)}${d.selo ? cssSelo : ""}</style>
 </head>
 <body>
 ${corpo}
@@ -473,65 +473,388 @@ var prepararDados = (d) => {
 };
 
 // src/templates/sites/arte.ts
-var DESENHOS = {
-  tesoura: '<circle cx="110" cy="310" r="52"/><circle cx="290" cy="310" r="52"/><path d="M142 269 268 40M258 269 132 40"/><path d="M200 164v.1"/>',
-  prato: '<circle cx="210" cy="200" r="120"/><circle cx="210" cy="200" r="76"/><path d="M48 60v90a22 22 0 0 0 44 0V60M70 60v280M372 340V60c-34 20-40 90-34 140h34"/>',
-  pao: '<path d="M60 250c0-90 62-150 140-150s140 60 140 150c0 34-26 50-54 50H114c-28 0-54-16-54-50z"/><path d="M130 150l28 70M190 130l22 80M250 142l16 70"/>',
-  dente: '<path d="M200 96c-30-26-110-34-122 40-8 56 22 84 30 132 6 40 14 76 38 76 28 0 20-92 54-92s26 92 54 92c24 0 32-36 38-76 8-48 38-76 30-132-12-74-92-66-122-40z"/><path d="M200 96c14 12 30 18 46 18"/>',
-  folha: '<path d="M200 360V150"/><path d="M200 230C110 230 70 170 66 90c86 0 134 50 134 140zM200 180c0-86 46-134 134-140 0 86-46 140-134 140z"/>',
-  balanca: '<path d="M200 50v290M130 340h140M80 100h240"/><path d="M80 100 34 220h92zM320 100l-46 120h92z"/><path d="M34 220a46 34 0 0 0 92 0M274 220a46 34 0 0 0 92 0"/>',
-  casa: '<path d="M50 200 200 70l150 130"/><path d="M90 170v170h220V170"/><path d="M165 340V240h70v100M120 215h30M250 215h30"/>',
-  engrenagem: '<circle cx="200" cy="200" r="54"/><circle cx="200" cy="200" r="104"/><path d="M200 96V50M200 350v-46M96 200H50M350 200h-46M126 126 94 94M306 306l-32-32M274 126l32-32M94 306l32-32"/>',
-  halter: '<path d="M130 200h140"/><rect x="92" y="110" width="38" height="180" rx="12"/><rect x="270" y="110" width="38" height="180" rx="12"/><rect x="54" y="145" width="38" height="110" rx="12"/><rect x="308" y="145" width="38" height="110" rx="12"/>',
-  pata: '<ellipse cx="96" cy="180" rx="32" ry="42"/><ellipse cx="160" cy="108" rx="34" ry="46"/><ellipse cx="240" cy="108" rx="34" ry="46"/><ellipse cx="304" cy="180" rx="32" ry="42"/><path d="M200 190c-54 0-96 52-96 98 0 34 28 48 54 42 28-8 56-8 84 0 26 6 54-8 54-42 0-46-42-98-96-98z"/>',
-  livro: '<path d="M200 110c-40-30-100-34-150-24v220c50-10 110-6 150 24 40-30 100-34 150-24V86c-50-10-110-6-150 24zM200 110v220"/><path d="M90 140c24-2 48 2 70 10M90 190c24-2 48 2 70 10M310 140c-24-2-48 2-70 10M310 190c-24-2-48 2-70 10"/>',
-  cruz: '<path d="M150 60h100v90h90v100h-90v90H150v-90H60V150h90z"/>',
-  joia: '<path d="M120 80h160l70 90-150 180L50 170z"/><path d="M50 170h300M120 80l40 90 40 180 40-180 40-90M160 170l40-90 40 90"/>',
-  tela: '<rect x="50" y="80" width="300" height="200" rx="16"/><path d="M150 340h100M200 280v60M120 220l50-50 40 34 70-74"/>',
-  mapa: '<path d="M200 350C130 262 96 214 96 160a104 104 0 0 1 208 0c0 54-34 102-104 190z"/><circle cx="200" cy="160" r="40"/>',
-  festa: '<path d="M80 340 150 150l110 110z"/><path d="M200 130c10-40-10-60-20-80M240 170c40-10 50-50 90-40M270 220c30 10 50-10 80 10"/><path d="M280 80v.1M330 180v.1M230 70v.1"/>',
-  carro: '<path d="M50 250v-40c0-16 12-24 26-28l40-10 36-52c8-12 20-18 34-18h70c16 0 30 8 38 22l28 48 16 4c14 4 22 14 22 28v46z"/><circle cx="120" cy="260" r="34"/><circle cx="288" cy="260" r="34"/><path d="M130 172h170M216 104v68"/>',
-  gota: '<path d="M200 50c60 80 110 136 110 196a110 110 0 0 1-220 0c0-60 50-116 110-196z"/><path d="M140 250a60 60 0 0 0 60 58"/>',
-  sacola: '<path d="M90 140h220l24 210H66z"/><path d="M145 170v-50a55 55 0 0 1 110 0v50"/>'
-};
-var POR_SEGMENTO = {
-  pet: "pata",
-  doces: "pao",
-  comida: "prato",
-  barbearia: "tesoura",
-  estetica: "folha",
-  odonto: "dente",
-  mente: "folha",
-  saude: "cruz",
-  juridico: "balanca",
-  imoveis: "casa",
-  arquitetura: "casa",
-  oficina: "engrenagem",
-  fitness: "halter",
-  educacao: "livro",
-  moda: "joia",
-  natureza: "folha",
-  tecnologia: "tela",
-  turismo: "mapa",
-  eventos: "festa",
-  veiculos: "carro",
-  financeiro: "tela",
-  limpeza: "gota",
-  mercado: "sacola"
-};
-var escura = (cor) => {
-  let c = cor;
-  for (let i = 0; i < 30 && luminancia(c) > 0.09; i++) c = ajustarCor(c, -10);
-  return c;
-};
-var hex = (c, padrao) => /^#[0-9a-f]{6}$/i.test(c || "") ? c : padrao;
 var ehArte = (v) => typeof v === "string" && v.startsWith("data:image/svg+xml");
-var arteDaCapa = (segmento, primaria, destaque) => {
-  const base = escura(hex(primaria, "#1f2937")), d = hex(destaque, "#c8873a");
-  const obj = DESENHOS[POR_SEGMENTO[segmento] || ""] || "";
-  const svg2 = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1200" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="f" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${ajustarCor(base, -18)}"/><stop offset="1" stop-color="${ajustarCor(base, 34)}"/></linearGradient><radialGradient id="l" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="${d}" stop-opacity=".55"/><stop offset="1" stop-color="${d}" stop-opacity="0"/></radialGradient></defs><rect width="1600" height="1200" fill="url(#f)"/><circle cx="1010" cy="560" r="620" fill="url(#l)"/><g fill="none" stroke="${d}" stroke-opacity=".28" stroke-width="2"><circle cx="960" cy="600" r="380"/><circle cx="960" cy="600" r="500"/><circle cx="960" cy="600" r="640"/></g><circle cx="960" cy="600" r="300" fill="${ajustarCor(base, 22)}"/>` + (obj ? `<g transform="translate(730 370) scale(1.15)" fill="${d}" fill-opacity=".14" stroke="${d}" stroke-width="9" stroke-linecap="round" stroke-linejoin="round">${obj}</g>` : "") + `</svg>`;
-  return `data:image/svg+xml;base64,${btoa(svg2)}`;
+
+// src/templates/sites/marca.ts
+var semAcento2 = (t) => (t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+var escapar = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+var REGISTRO = /\b(?:CRP|CRO|CRM|CRN|CREFITO|CREFONO|CRESS|CREA|CAU|CRC|CRECI|OAB)\b[\s:/\-.]*(?:[A-Z]{2}\b)?[\s:/\-.]*[\d][\d./\-]*/gi;
+var limparNomeDaMarca = (nome, cidade = "") => {
+  const original = (nome || "").replace(/\s+/g, " ").trim();
+  if (!original) return { marca: "", descritor: "" };
+  let texto = original.replace(REGISTRO, " ").replace(/\s+/g, " ").trim();
+  const cid = cidade.trim();
+  const partes = texto.split(/\s+[|–—]\s+|\s+-\s+|\s*\|\s*/).map((p) => p.trim()).filter(Boolean);
+  let marca2 = partes[0] || texto;
+  let descritor = partes.slice(1).join(" ").trim();
+  if (cid) {
+    const c = escapar(cid);
+    const emCidade = new RegExp(`\\s+(?:em|de|na|no|da|do|-|,|/)\\s+${c}(?:\\s*[-/,]\\s*[A-Za-z]{2})?\\s*$`, "i");
+    marca2 = marca2.replace(emCidade, "").trim();
+    descritor = descritor.replace(new RegExp(`\\s*(?:em|de|na|no|da|do|-|,|/)?\\s*${c}(?:\\s*[-/,]\\s*[A-Za-z]{2})?\\s*$`, "i"), "").trim();
+  }
+  if (!descritor && /\b(?:psic[óo]log|dentista|advogad|nutricionist|fisioterapeut|arquitet|m[ée]dic)[a-zç ]*\s+em\s+\S+(?:\s+\S+)?$/i.test(marca2) && cid) {
+    marca2 = marca2.replace(/\s+em\s+\S+(?:\s+\S+)?$/i, "").trim();
+  }
+  marca2 = marca2.replace(/[\s|–—,:;/-]+$/, "").trim();
+  if (semAcento2(marca2).length < 3) marca2 = original.replace(REGISTRO, "").replace(/\s+/g, " ").trim();
+  return { marca: marca2, descritor: descritor.replace(/[\s|–—,:;/-]+$/, "").trim() };
 };
+var limparSlogan = (slogan2, cidade = "") => {
+  let t = (slogan2 || "").replace(/\s+/g, " ").trim();
+  const cid = cidade.trim();
+  if (!t || !cid) return t;
+  const c = escapar(cid);
+  t = t.replace(new RegExp(String.raw`\s*(?:,|-|–|—)?\s*(?:em|de|na|no|da|do|para)\s+${c}(?:\s*[-/,]\s*[A-Za-z]{2})?(?=[.!?]?$)`, "i"), "").trim();
+  return new RegExp(String.raw`(^|[^\p{L}])${c}($|[^\p{L}])`, "iu").test(t) ? "" : t;
+};
+
+// src/templates/sites/variedade.ts
+var hashDe = (texto) => {
+  let h = 0;
+  for (let i = 0; i < texto.length; i++) h = h * 31 + texto.charCodeAt(i) >>> 0;
+  return h;
+};
+var txt = (v, max) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max);
+var paraHsl = (hex2) => {
+  const n = parseInt(hex2.slice(1), 16);
+  const r = (n >> 16 & 255) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2;
+  const d = max - min;
+  if (!d) return [0, 0, l];
+  const s = d / (1 - Math.abs(2 * l - 1));
+  const h = max === r ? (g - b) / d % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [(h * 60 + 360) % 360, s, l];
+};
+var deHsl = (h, s, l) => {
+  const c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs(h / 60 % 2 - 1)), m = l - c / 2;
+  const [r, g, b] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+  const p = (v) => Math.round((v + m) * 255).toString(16).padStart(2, "0");
+  return `#${p(r)}${p(g)}${p(b)}`;
+};
+var variarCor = (hex2, chave, ousadia = 1) => {
+  if (!/^#[0-9a-f]{6}$/i.test(hex2)) return hex2;
+  const h = hashDe(chave);
+  const [mat, sat, luz] = paraHsl(hex2);
+  const dm = (h % 29 - 14) * ousadia;
+  const ds = ((h >>> 5) % 13 - 6) / 100;
+  const dl = ((h >>> 9) % 9 - 4) / 100;
+  return deHsl((mat + dm + 360) % 360, Math.min(0.92, Math.max(0.12, sat + ds)), Math.min(0.78, Math.max(0.16, luz + dl)));
+};
+var combinar = (lista, chave, minimo, maximo = lista.length) => {
+  if (lista.length <= minimo) return lista;
+  const h = hashDe(chave);
+  const rot = h % lista.length;
+  const qtd = Math.min(lista.length, maximo, minimo + (h >>> 3) % (Math.max(maximo, minimo) - minimo + 1));
+  return [...lista.slice(rot), ...lista.slice(0, rot)].slice(0, qtd);
+};
+var util = (l, ...campos) => (l || []).filter((x) => campos.every((c) => txt(x?.[c], 400)));
+var aplicarCopia = (dados, copia, cidade) => {
+  if (!copia || typeof copia !== "object") return dados;
+  const saida = { ...dados };
+  const slogan2 = limparSlogan(txt(copia.slogan, 140), cidade);
+  if (slogan2) saida.slogan = slogan2;
+  const sobre2 = txt(copia.sobre, 600);
+  if (sobre2) saida.sobre = sobre2;
+  const servicos = util(copia.servicos, "titulo", "descricao").slice(0, 6).map((s) => ({ titulo: txt(s.titulo, 60), descricao: txt(s.descricao, 220) }));
+  if (servicos.length >= 3) saida.servicos = servicos;
+  const dif = util(copia.diferenciais_detalhe, "titulo", "texto").slice(0, 4).map((x) => ({ titulo: txt(x.titulo, 50), texto: txt(x.texto, 160) }));
+  if (dif.length >= 3) saida.diferenciais = dif;
+  const passos = util(copia.passos, "titulo", "texto").slice(0, 3).map((x) => ({ titulo: txt(x.titulo, 40), texto: txt(x.texto, 160) }));
+  if (passos.length === 3) saida.passos = passos;
+  const faq = util(copia.faq, "pergunta", "resposta").slice(0, 5).map((x) => ({ pergunta: txt(x.pergunta, 120), resposta: txt(x.resposta, 300) }));
+  if (faq.length >= 3) saida.faq = faq;
+  const cta = txt(copia.cta, 30);
+  if (cta) saida.ctaPrincipal = cta;
+  return saida;
+};
+var individualizar = (dados, lead, temCopia = false) => {
+  const chave = `${dados.empresa}|${dados.cidade || ""}`;
+  const saida = { ...dados };
+  const desc = txt(lead?.google_description, 420) || txt(lead?.identidade?.descricao, 420);
+  if (!temCopia && desc.length >= 60 && /[a-zà-ú]{4,}/i.test(desc) && !/^https?:/i.test(desc)) saida.sobre = desc;
+  const boas = (Array.isArray(lead?.reviews_sample) ? lead.reviews_sample : []).filter((r) => Number(r?.rating) >= 5).map((r) => txt(r?.text, 240));
+  const reais = [];
+  for (const t of [txt(lead?.review_highlight, 240), ...boas]) {
+    if (t.length >= 30 && !reais.some((r) => r.startsWith(t.slice(0, 40)) || t.startsWith(r.slice(0, 40)))) reais.push(t);
+  }
+  if (reais.length && !(dados.depoimentos || []).some((d) => (d.texto || "").trim())) {
+    saida.depoimentos = reais.slice(0, 3).map((texto) => ({ texto, autor: "Cliente, em avalia\xE7\xE3o no Google" }));
+  }
+  if (temCopia) return saida;
+  if ((saida.servicos || []).length > 4) {
+    const todos = saida.servicos || [];
+    saida.servicos = [...todos.slice(0, 3), ...combinar(todos.slice(3), `${chave}|serv`, 1, 3)];
+  }
+  if ((saida.diferenciais || []).length > 3) saida.diferenciais = combinar(saida.diferenciais || [], `${chave}|dif`, 3, 4);
+  if ((saida.faq || []).length > 3) saida.faq = combinar(saida.faq || [], `${chave}|faq`, 3, 5);
+  return saida;
+};
+
+// src/templates/sites/acervo.ts
+var G = [
+  {
+    id: "barbearia",
+    chaves: ["barbear", "barbeiro", "barber", "salao masculino"],
+    capas: [1813272, 2061820, 3998429, 1805600, 2076932],
+    apoio: [1570807, 3998414, 1319460, 1319459, 2040189, 1453005, 897262, 1319461],
+    servicos: [[/corte e barba|combo|completo/, 3998429], [/barba|navalha/, 1319461], [/sobrancelha|acabamento|pezinho|pigment/, 897262], [/hidrat|lavagem|tratamento/, 3993444], [/corte|degrade|cabelo|tesoura/, 1570807]]
+  },
+  {
+    id: "tatuagem",
+    chaves: ["tatuag", "tatuador", "tattoo"],
+    capas: [1304469, 2183132, 955938],
+    apoio: [955938, 1304469, 2183132],
+    servicos: [[/blackwork|geometr|preto/, 1304469], [/color/, 2183132], [/fineline|traco|autoral|personaliz|sob medida/, 955938]]
+  },
+  {
+    id: "padaria",
+    chaves: ["padaria", "panific", "paes"],
+    capas: [1070946, 1387070, 461060, 298217],
+    apoio: [3218467, 205961, 745988, 1721934, 1775043, 1756062, 302899],
+    servicos: [[/encomend|festa|casament/, 1070850], [/pao de queijo|frios|salgad/, 0], [/pao|paes|fornad|fermenta/, 1387070], [/bolo|torta|doce|confeit/, 1721934], [/cafe/, 302899]]
+  },
+  {
+    id: "cafe",
+    chaves: ["cafeteria", "cafe ", "cafes ", "coffee"],
+    capas: [302899, 312418, 1307698, 2396220],
+    apoio: [894695, 1833586, 1126728, 2144112, 1126359],
+    servicos: [[/grao|torra/, 894695], [/doce|bolo|torta|sobremesa/, 2144112], [/cafe|espresso|cappuccino/, 312418]]
+  },
+  {
+    id: "doces",
+    chaves: ["confeit", "doceria", "doceira", "doces", "bolo", "chocolat", "brigader", "brigadeir"],
+    capas: [291528, 1126359, 1070850, 2144112],
+    apoio: [3026804, 1055272, 132694, 1721934, 205961],
+    servicos: [[/casament|encomend|festa|decorad/, 1070850], [/cupcake|docinho|doces/, 1055272], [/brownie|chocolate/, 3026804], [/torta|cheesecake/, 1126359], [/bolo/, 291528]]
+  },
+  {
+    id: "pizza",
+    chaves: ["pizz"],
+    capas: [905847, 1566837, 2619967, 2147491],
+    apoio: [315755, 825661, 262978, 941861],
+    servicos: [[/doce|sobremesa/, 0], [/forno|lenha|artesan/, 905847], [/pizza|sabor|cardapio/, 2619967], [/reserva|salao|evento/, 941861]]
+  },
+  {
+    id: "hamburguer",
+    chaves: ["hamburg", "burger", "lanchonete", "lanches"],
+    capas: [2983101, 1639562, 3616956, 2271107, 1556688, 3219547],
+    apoio: [1639557, 1251198, 2282532, 70497, 1639565],
+    servicos: [[/porc|batata|combo/, 2271107], [/burger|hamburg|lanche|artesan|cardapio/, 1639557]]
+  },
+  {
+    id: "japones",
+    chaves: ["japones", "sushi", "temaker", "oriental"],
+    capas: [2098085, 2323398, 3147493],
+    apoio: [357756, 858501, 1148086, 8951198, 884600],
+    servicos: [[/combinad|rodizio|festa/, 2323398], [/lamen|quente/, 884600], [/sashimi|nigiri/, 2098085], [/sushi|cardapio|hot/, 3147493]]
+  },
+  {
+    id: "restaurante",
+    chaves: ["restaurant", "bistro", "gastronom", "cantina", "self service"],
+    capas: [262978, 941861, 1267320, 67468],
+    apoio: [958545, 696218, 5490965, 1624487, 2144112],
+    servicos: [[/evento|reserva|confratern|comemora/, 696218], [/bebida|drink|vinho/, 5490965], [/sobremesa/, 2144112], [/prato|almoco|cardapio|refeic/, 262978]]
+  },
+  { id: "bar", chaves: ["bar ", "bares ", "pub ", "pubs ", "choperia", "boteco"], capas: [5490965, 696218, 941861], apoio: [3171837, 2983101, 2271107] },
+  {
+    id: "odonto",
+    chaves: ["odonto", "dentist", "ortodont", "implante dent", "endodont", "periodont"],
+    capas: [3845810, 3845625, 4269693, 305568],
+    apoio: [3779705, 305568, 6812500, 3845810, 4269693],
+    servicos: [[/clareament/, 6529110], [/implante|protese/, 6502306], [/ortodont|aparelho|alinhador/, 6812500], [/restaura|carie|canal/, 5622270], [/limpeza|avalia|preven|consulta/, 4269693]]
+  },
+  {
+    id: "oficina",
+    chaves: ["mecan", "oficina", "auto center", "centro automot", "auto eletric", "troca de oleo", "alinhament", "borrachar"],
+    fora: ["costura", "industrial"],
+    capas: [4489702, 4489749, 6870320, 3807277, 3806249],
+    apoio: [2244746, 13065690, 5835359, 1409999, 3806288, 8985454, 4116193],
+    servicos: [[/ar condicionado/, 0], [/oleo|filtro/, 13065690], [/freio|suspens/, 4489749], [/eletric|injec|diagnost|scanner/, 4116193], [/alinha|balanc|pneu|roda/, 3806249], [/mecanic|motor|revis/, 3807277]]
+  },
+  {
+    id: "pet",
+    chaves: ["pet ", "pets ", "petshop", "veterin", "banho e tosa", "canil", "adestr"],
+    capas: [2253275, 1108099, 1805164, 6816860],
+    apoio: [5731865, 6131004, 7210754, 5731861, 1254140, 1571076],
+    servicos: [[/banho|tosa|higiene/, 6816860], [/creche|passei|adestr|hosped/, 7210754], [/gato|felin/, 1571076]]
+  },
+  {
+    id: "estetica",
+    chaves: ["estetic", "harmoniza", "spa ", "spas ", "massag", "massoterap", "depila", "day spa", "limpeza de pele", "bem estar"],
+    fora: ["automot", "pet"],
+    capas: [3985329, 3757942, 3764568, 5069432],
+    apoio: [3985338, 3865792, 3997993, 3985360, 3997989, 6187645],
+    servicos: [[/harmoniz|botox|toxina|injetav|preench/, 7581577], [/laser/, 3738355], [/massag|relax|drenag/, 3865792], [/peeling|mascara|hidrat/, 5069432], [/corpora/, 6187645], [/facia|pele/, 3985338]]
+  },
+  {
+    id: "salao",
+    chaves: ["salao de bele", "salao", "salon", "cabelei", "beleza", "escovaria", "capilar"],
+    fora: ["festa", "evento"],
+    capas: [3993324, 3065209, 3356170, 705255],
+    apoio: [3993449, 3992874, 853427, 3738339, 939836],
+    servicos: [[/noiva/, 2253870], [/unha|manicure|pedicure/, 3997391], [/tratamento|hidrat/, 3993449], [/escova|penteado|mecha|luzes/, 3065209], [/cabelo|corte|color/, 3356170]]
+  },
+  { id: "unhas", chaves: ["manicure", "unha", "nail"], capas: [3997391, 939836, 973405], apoio: [7755506, 973405, 939836], servicos: [[/gel|along|fibra/, 939836], [/manicure|pedicure|unha/, 3997391]] },
+  {
+    id: "academia",
+    chaves: ["academia", "fitness", "crossfit", "muscula", "personal", "studio de treino", "treino", "funcional"],
+    fora: ["danca", "natac", "luta", "jiu", "musica"],
+    capas: [1552242, 1954524, 1552106, 3490348, 2204196],
+    apoio: [841130, 3253501, 4162491, 416778, 3838937, 4164761],
+    servicos: [[/coletiv|cross|funcional/, 1552242], [/personal/, 2204196], [/cardio|esteira/, 1954524], [/abdom|along|mobil/, 416778], [/muscula|forca/, 3838937]]
+  },
+  { id: "pilates", chaves: ["pilates", "yoga", "ioga"], capas: [6111616, 3820296], apoio: [416778, 5793991, 3820296] },
+  { id: "nutricao", chaves: ["nutri", "dietist"], capas: [1640777, 1640774, 1132047], apoio: [3872373, 2255935, 1300972], servicos: [[/plano|cardapio/, 1640774], [/reeduc|habito|aliment/, 3872373]] },
+  {
+    id: "fisio",
+    chaves: ["fisioterap", "quiropr", "osteopat", "reabilit"],
+    capas: [5793991, 20860586, 6111616],
+    apoio: [5473182, 4506109],
+    servicos: [[/avalia/, 20860586], [/dor|coluna|postura/, 4506109], [/pilates|reabil|movimento|fortalec/, 6111616], [/manual|massag|liberac/, 5473182]]
+  },
+  { id: "psicologia", chaves: ["psicolog", "psican", "terapeut", "psicoterap", "terapia"], fora: ["ocupacional", "capilar"], capas: [4101143, 7176319, 7176026], apoio: [5699456, 4098232], servicos: [[/individual|adulto/, 4101143], [/avalia/, 5699456]] },
+  {
+    id: "clinica",
+    chaves: ["clinica medic", "clinicas medic", "medico", "medica", "consultorio", "cardiolog", "dermatolog", "ginecolog", "pediatr", "gastro", "endocrin", "neurolog", "urolog", "ortoped", "geriatr", "clinico geral", "centro medic", "saude"],
+    fora: ["veterin", "pet", "produto", "plano", "convenio"],
+    capas: [7579831, 7089401, 8376277, 4173251],
+    apoio: [5215024, 5407206, 7088530, 4225880, 8460157, 4386467],
+    servicos: [[/exame|imagem|diagnost/, 7088530], [/check|preven/, 4386467], [/consulta|avalia/, 7089401], [/consulta|avalia/, 8376277], [/acompanh|retorno/, 7579831]]
+  },
+  { id: "advocacia", chaves: ["advoga", "advoca", "juridic", "direito"], capas: [5668882, 8112199, 5669602, 4427430], apoio: [5668858, 5668473, 8111868, 3760067], servicos: [[/contrat|empres|consult/, 3760067]] },
+  { id: "contabil", chaves: ["contab", "contador"], capas: [3760067, 5668858, 8111868], apoio: [6801648, 3184292, 265087], servicos: [[/abertura|empresa/, 3760067], [/mensal|impost|relator|fiscal/, 6801648]] },
+  {
+    id: "imoveis",
+    chaves: ["imobili", "imove", "corretor de imove", "corretores de imove"],
+    capas: [1396122, 106399, 323780, 1571460, 5997996],
+    apoio: [1643383, 276724, 2724749, 1457842, 1080721, 259588, 8293778],
+    servicos: [[/venda|vender/, 1396122], [/compra/, 8293778], [/loca|alug/, 1643383], [/avalia|consult/, 7641824]]
+  },
+  {
+    id: "interiores",
+    chaves: ["arquitet", "interior", "design de interior", "movel planej", "moveis planej", "moveis", "marcenar", "decorador"],
+    capas: [1571460, 2724749, 276724, 1643383],
+    apoio: [1457842, 1080721, 834892, 3760529],
+    servicos: [[/cozinha|planejad|sob medida/, 2724749], [/projeto|planta/, 834892], [/interior|sala|ambient/, 276724]]
+  },
+  {
+    id: "construcao",
+    chaves: ["constru", "reforma", "pedreiro", "empreit", "engenh", "pintor", "pintura", "gesso"],
+    fora: ["material", "materiais", "automot", "software", "loja"],
+    capas: [1216589, 8961065, 6474471, 7218525],
+    apoio: [585419, 1249611, 5691622, 834892, 2219024],
+    servicos: [[/eletric/, 257736], [/hidraul|encan/, 5691629], [/projeto|planej/, 834892], [/pintura|acabament|revest/, 7218525], [/reforma/, 6474471], [/obra|constru/, 8961065]]
+  },
+  { id: "eletrica", chaves: ["eletricist", "instalacoes eletric", "servicos eletric", "eletrica"], fora: ["auto", "automot"], capas: [8005397, 257736], apoio: [442150, 1249611, 8853502], servicos: [[/quadro|disjunt|padrao/, 257736], [/instala|reparo|manuten/, 8005397]] },
+  { id: "solar", chaves: ["energia solar", "solar", "fotovolt"], capas: [9875441, 8853502, 356036], apoio: [9875414, 433308], servicos: [[/instala/, 8853502], [/residen/, 9875414]] },
+  {
+    id: "limpeza",
+    chaves: ["limpeza", "diarist", "higieniz", "conservador"],
+    fora: ["pele", "piscina", "produto", "caixa", "fossa"],
+    capas: [6195125, 6196688, 3768910],
+    apoio: [4239091, 4239031, 4108715, 4107278, 4239146],
+    servicos: [[/vidro|janela/, 3768910], [/tapete|carpete|estofad|sofa/, 4107278], [/residen|casa|comerc|empres|pos obra/, 6196688]]
+  },
+  { id: "hortifruti", chaves: ["hortifrut", "quitanda", "mercearia", "emporio", "supermercad", "mercado", "minimercad"], fora: ["livre", "financeir", "pesquisa"], capas: [2292919, 1300972, 2252584], apoio: [2255935, 1132047], servicos: [[/fruta/, 1132047], [/verdura|legume|horti/, 1300972]] },
+  { id: "acougue", chaves: ["acougue", "casa de carne"], capas: [65175, 618775], apoio: [618775, 65175], servicos: [[/carne|corte|churras/, 65175]] },
+  { id: "flores", chaves: ["floricult", "florar", "flores", "florista"], capas: [931177, 169190], apoio: [1616113, 1084188], servicos: [[/buque|flores|arranjo/, 931177], [/evento|casament|decora/, 169190], [/planta|vaso/, 1084188]] },
+  { id: "agro", chaves: ["agro", "rural", "fazenda", "trator"], fora: ["pet", "hotel"], capas: [2933243, 974314, 2132171], apoio: [974314, 2132171, 2933243] },
+  {
+    id: "veiculos",
+    chaves: ["concession", "seminov", "veicul", "carros", "automove", "revenda"],
+    fora: ["locad", "pesad", "gas"],
+    capas: [3311574, 3802510, 116675, 7144176],
+    apoio: [210019, 1007410, 170811, 7144211],
+    servicos: [[/seminov|usado/, 1007410], [/novo/, 116675], [/avalia|financ|consor|troca/, 7144211]]
+  },
+  { id: "lavajato", chaves: ["lava jato", "lava rapido", "lavajato", "estetica automot", "polimento", "lavagem de carro"], capas: [6872577, 6873086, 4870705], apoio: [3802510, 4870705, 6873086], servicos: [[/roda|pneu/, 4870705], [/lavagem/, 6873086], [/polimento|vitrif|cristal/, 6872577]] },
+  { id: "moda", chaves: ["moda", "roupa", "boutique", "vestuar", "brecho"], capas: [3965545, 5698851, 1488463, 994523], apoio: [3735641, 934070, 2866119, 298863], servicos: [[/acessor|calcad|sapato/, 298863], [/colec|novidad|peca/, 5698851]] },
+  { id: "infantil", chaves: ["escola infantil", "escolas infant", "educacao infantil", "creche", "bercario", "maternal"], fora: ["pet", "cao", "caes"], capas: [8613089, 8535230], apoio: [5212345, 8535230, 8613089] },
+  {
+    id: "escola",
+    chaves: ["escola", "idioma", "ingles", "curso", "colegio", "reforco", "faculdade"],
+    fora: ["danca", "musica", "natac", "futebol", "autoescola", "luta", "culinar", "transporte", "beleza", "direcao", "material"],
+    capas: [5212345, 3184328, 1181534],
+    apoio: [5905709, 3401403, 4778621, 5088008],
+    servicos: [[/online|distancia/, 5905709], [/turma/, 5212345], [/material/, 5088008], [/individual|acompanh|reforco/, 4778621]]
+  },
+  {
+    id: "eventos",
+    chaves: ["evento", "festa", "buffet", "cerimonial", "casament"],
+    fora: ["fotograf", "artigo", "fantasia", "infantil", "loja"],
+    capas: [1616113, 169190, 2291462, 169198],
+    apoio: [1395967, 587741, 3171837, 2253870],
+    servicos: [[/casament/, 2291462], [/anivers|festa/, 587741], [/corporat|empresa/, 2608517], [/buffet|cardapio|gastron/, 1395967], [/decora/, 169190]]
+  },
+  { id: "fotografia", chaves: ["fotograf"], capas: [2253870, 1024993, 1983037], apoio: [3014856, 265722, 3171837], servicos: [[/casament|casal/, 2253870], [/festa|evento|anivers/, 3171837]] },
+  {
+    id: "hotel",
+    chaves: ["hotel", "hoteis", "pousada", "resort", "hosped", "hostel"],
+    fora: ["pet", "cao", "caes", "site", "animai"],
+    capas: [338504, 189296, 1134176, 258154],
+    apoio: [271624, 164595, 237371, 2373201, 271618],
+    servicos: [[/acomod|quarto|suite/, 237371], [/lazer|piscina/, 189296], [/lazer|piscina/, 2373201], [/cafe/, 302899]]
+  },
+  {
+    id: "digital",
+    chaves: ["marketing", "agencia", "publicid", "software", "tecnolog", "desenvolvimento", "coworking"],
+    fora: ["viage", "viagen", "turism", "emprego", "modelo"],
+    capas: [3184291, 3182812, 3184418],
+    apoio: [3183150, 3184292, 3861958, 7988079, 1181675],
+    servicos: [[/diagnost|relator|analis/, 3184292], [/desenvolv|sistema|software|site/, 1181675], [/planej|estrateg|reuni/, 3183150]]
+  }
+];
+var limpar = (t) => ` ${String(t ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim()} `;
+var grupoDoAcervo = (ramo) => {
+  const alvo = limpar(ramo);
+  let melhor = null, pontos = 0;
+  for (const g of G) {
+    if (g.fora?.some((p) => alvo.includes(` ${p}`))) continue;
+    for (const c of g.chaves) if (alvo.includes(` ${c}`) && c.trim().length > pontos) {
+      melhor = g;
+      pontos = c.trim().length;
+    }
+  }
+  return melhor;
+};
+var fotoPexels = (id, largura = 1600) => `https://images.pexels.com/photos/${id}/pexels-photo-${id}.jpeg?w=${largura}`;
+var girar = (l, h) => {
+  const r = h % Math.max(1, l.length);
+  return [...l.slice(r), ...l.slice(0, r)];
+};
+var fotosDoAcervo = (ramo, empresa) => {
+  const g = grupoDoAcervo(ramo);
+  if (!g) return [];
+  const h = hashDe(`${empresa}|foto`);
+  const capas = girar(g.capas, h);
+  const deServico = new Set((g.servicos || []).map(([, id]) => id));
+  const apoio = girar(g.apoio, h >>> 4);
+  const resto = [...apoio.filter((id) => !deServico.has(id)), ...capas.slice(1).filter((id) => !deServico.has(id)), ...apoio, ...capas.slice(1)];
+  return [.../* @__PURE__ */ new Set([capas[0], ...resto])].map((id) => fotoPexels(id));
+};
+var fotografarServicos = (ramo, servicos, usadas = []) => {
+  const g = grupoDoAcervo(ramo);
+  if (!g?.servicos) return servicos;
+  const ja = new Set(usadas);
+  return servicos.map((s) => {
+    if (s.foto) return s;
+    const alvo = limpar(s.titulo);
+    let url = "";
+    for (const [re, id] of g.servicos) {
+      if (!re.test(alvo)) continue;
+      if (!id) break;
+      if (!ja.has(fotoPexels(id))) {
+        url = fotoPexels(id);
+        break;
+      }
+    }
+    if (!url) return s;
+    ja.add(url);
+    return { ...s, foto: url };
+  });
+};
+var ehFotoDeBanco = (u) => /^https:\/\/([a-z0-9-]+\.)*(pexels\.com|stocksnap\.io|openverse\.org|unsplash\.com|pixabay\.com)\//i.test(String(u ?? ""));
 
 // src/templates/sites/conteudo-nichos.ts
 var P = (pergunta, resposta) => ({ pergunta, resposta });
@@ -725,7 +1048,7 @@ var BANCO = [
     id: "estetica",
     nome: "Est\xE9tica e sal\xE3o",
     prioritario: true,
-    chaves: ["estetic", "salao de beleza", "salao de noiva", "tatuador", "salao unissex", "salao feminino", "manicure", "cabeleir", "beleza", "sobrancelha", "depila", "spa", "massag", "cilios", "unhas", "maquiador", "micropigment", "podolog", "tatuag", "piercing", "bronzeamento", "extensao capilar", "tricolog", "escovaria"],
+    chaves: ["salao de beleza", "salao de noiva", "salao unissex", "salao feminino", "manicure", "cabeleir", "beleza", "sobrancelha", "cilios", "unhas", "maquiador", "micropigment", "extensao capilar", "tricolog", "escovaria"],
     schema: "BeautySalon",
     layout: "ritual",
     paleta: { primaria: "#8a3f5d", destaque: "#d9a35b" },
@@ -739,12 +1062,64 @@ var BANCO = [
       S("Unhas", "Manicure e pedicure com cuidado e higiene."),
       S("Sobrancelhas e c\xEDlios", "Design e cuidado que valorizam o olhar."),
       S("Est\xE9tica facial e corporal", "Procedimentos indicados ap\xF3s avalia\xE7\xE3o."),
-      S("Barba e acabamento", "Para quem gosta de estar sempre em dia."),
+      S("Maquiagem", "Para o dia a dia ou uma ocasi\xE3o especial."),
       S("Pacotes e noivas", "Combine uma experi\xEAncia completa para o seu dia especial.")
     ],
     diferenciais: [I("Hora marcada", "Voc\xEA \xE9 atendida no hor\xE1rio combinado."), I("Higiene e cuidado", "Materiais preparados com aten\xE7\xE3o."), I("Aten\xE7\xE3o ao detalhe", "O resultado \xE9 pensado para voc\xEA."), I("Atendimento pr\xF3ximo", "A gente lembra do que voc\xEA gosta.")],
     passos: [I("Escolha o servi\xE7o", "Veja as op\xE7\xF5es abaixo ou tire d\xFAvidas pelo WhatsApp."), I("Agende", "Combine o melhor dia e hor\xE1rio."), I("Aproveite", "Venha relaxar e sair se sentindo bem.")],
     faq: [P("Como agendo?", "Pelo WhatsApp: informe o servi\xE7o e o melhor dia e hor\xE1rio."), P("Preciso confirmar o hor\xE1rio?", "Confirmamos pelo WhatsApp um pouco antes do atendimento."), P("Voc\xEAs atendem noivas e eventos?", "Chame no WhatsApp para combinar data e servi\xE7os."), P("Quais as formas de pagamento?", "Consulte pelo WhatsApp as formas aceitas."), P("Posso remarcar?", "Pode. Avise com anteced\xEAncia pelo WhatsApp.")],
+    imagens: ["sal\xE3o de beleza", "barbearia", "beauty salon", "barber shop"]
+  },
+  {
+    id: "clinica-estetica",
+    nome: "Cl\xEDnica de est\xE9tica e spa",
+    prioritario: true,
+    chaves: ["clinica de estetica", "clinicas de estetica", "estetica facial", "estetica corporal", "esteticista", "harmoniza", "depila", "spa", "massag", "massoterap", "bronzeamento", "estetica avancada", "estetic", "podolog"],
+    schema: "BeautySalon",
+    layout: "ritual",
+    paleta: { primaria: "#8a3f5d", destaque: "#d9a35b" },
+    cta: { principal: "Agendar hor\xE1rio", secundario: "Ver servi\xE7os" },
+    etiqueta: "Hor\xE1rio marcado, sem espera",
+    titulos: ["Sua pele merece esse cuidado", "Um tempo para cuidar de voc\xEA", "Cuidado que come\xE7a por ouvir voc\xEA"],
+    subtitulo: "Tratamentos indicados depois de uma avalia\xE7\xE3o, com hora marcada pelo WhatsApp.",
+    sobre: "Sair daqui se sentindo bem \xE9 o que importa. Cuidamos de cada detalhe, do atendimento ao resultado.",
+    servicos: [
+      S("Limpeza de pele", "Higieniza\xE7\xE3o e cuidado conforme o seu tipo de pele."),
+      S("Tratamentos faciais", "Protocolos indicados depois de uma avalia\xE7\xE3o."),
+      S("Massagem relaxante", "Um tempo s\xF3 seu, sem pressa."),
+      S("Tratamentos corporais", "Cuidado pensado para o seu objetivo."),
+      S("Hidrata\xE7\xE3o e revitaliza\xE7\xE3o", "Para a pele recuperar o vi\xE7o."),
+      S("Avalia\xE7\xE3o individual", "Conversamos antes para indicar o que faz sentido para voc\xEA.")
+    ],
+    diferenciais: [I("Hora marcada", "Voc\xEA \xE9 atendida no hor\xE1rio combinado."), I("Higiene e cuidado", "Materiais preparados com aten\xE7\xE3o."), I("Aten\xE7\xE3o ao detalhe", "O resultado \xE9 pensado para voc\xEA."), I("Atendimento pr\xF3ximo", "A gente lembra do que voc\xEA gosta.")],
+    passos: [I("Escolha o servi\xE7o", "Veja as op\xE7\xF5es abaixo ou tire d\xFAvidas pelo WhatsApp."), I("Agende", "Combine o melhor dia e hor\xE1rio."), I("Aproveite", "Venha relaxar e sair se sentindo bem.")],
+    faq: [P("Como agendo?", "Pelo WhatsApp: informe o servi\xE7o e o melhor dia e hor\xE1rio."), P("Preciso confirmar o hor\xE1rio?", "Confirmamos pelo WhatsApp um pouco antes do atendimento."), P("Preciso de avalia\xE7\xE3o antes?", "Sim, \xE9 nela que entendemos o que voc\xEA procura e o que \xE9 indicado para o seu caso."), P("Quais as formas de pagamento?", "Consulte pelo WhatsApp as formas aceitas."), P("Posso remarcar?", "Pode. Avise com anteced\xEAncia pelo WhatsApp.")],
+    imagens: ["sal\xE3o de beleza", "barbearia", "beauty salon", "barber shop"]
+  },
+  {
+    id: "tatuagem",
+    nome: "Est\xFAdio de tatuagem",
+    prioritario: true,
+    chaves: ["tatuador", "tatuag", "tattoo", "estudio de tatuagem", "estudios de tatuagem", "piercing"],
+    schema: "TattooParlor",
+    layout: "ritual",
+    paleta: { primaria: "#8a3f5d", destaque: "#d9a35b" },
+    cta: { principal: "Agendar hor\xE1rio", secundario: "Ver servi\xE7os" },
+    etiqueta: "Hor\xE1rio marcado, sem espera",
+    titulos: ["A sua ideia, na pele", "Desenho feito para voc\xEA", "Tra\xE7o pensado para durar"],
+    subtitulo: "Mande a sua ideia pelo WhatsApp e combinamos o desenho e a data.",
+    sobre: "Cada desenho come\xE7a com uma conversa sobre a sua ideia. Tra\xE7o, tamanho e lugar s\xE3o combinados antes de come\xE7ar.",
+    servicos: [
+      S("Tatuagem autoral", "Desenho criado a partir da sua ideia."),
+      S("Blackwork e geom\xE9trico", "Preto s\xF3lido, tra\xE7o firme e padr\xE3o."),
+      S("Tatuagem colorida", "Cor planejada para o seu tom de pele."),
+      S("Cobertura e reforma", "Avaliamos a tatuagem atual e o que \xE9 poss\xEDvel fazer."),
+      S("Fineline", "Tra\xE7o fino e delicado, para desenhos pequenos ou cheios de detalhe."),
+      S("Or\xE7amento pelo WhatsApp", "Mande a refer\xEAncia, o tamanho e o local do corpo.")
+    ],
+    diferenciais: [I("Desenho combinado antes", "Voc\xEA aprova antes de come\xE7ar."), I("Cuidado com a higiene", "Tire todas as d\xFAvidas sobre o preparo do material antes de marcar."), I("Hora marcada", "Um hor\xE1rio reservado para voc\xEA."), I("Conversa direta", "Voc\xEA fala com quem vai fazer o desenho.")],
+    passos: [I("Escolha o servi\xE7o", "Veja as op\xE7\xF5es abaixo ou tire d\xFAvidas pelo WhatsApp."), I("Agende", "Combine o melhor dia e hor\xE1rio."), I("Aproveite", "Venha relaxar e sair se sentindo bem.")],
+    faq: [P("Como agendo?", "Pelo WhatsApp: informe o servi\xE7o e o melhor dia e hor\xE1rio."), P("Preciso confirmar o hor\xE1rio?", "Confirmamos pelo WhatsApp um pouco antes do atendimento."), P("Como pe\xE7o um or\xE7amento?", "Mande a refer\xEAncia, o tamanho aproximado e o local do corpo pelo WhatsApp."), P("Quais as formas de pagamento?", "Consulte pelo WhatsApp as formas aceitas."), P("Posso remarcar?", "Pode. Avise com anteced\xEAncia pelo WhatsApp.")],
     imagens: ["sal\xE3o de beleza", "barbearia", "beauty salon", "barber shop"]
   },
   {
@@ -1405,6 +1780,8 @@ var SOBRE_COMPLEMENTO = {
   psicologia: "O ritmo \xE9 o seu. Se fizer sentido, mande uma mensagem e conversamos sem compromisso.",
   barbearia: "Chame no WhatsApp e escolha o seu hor\xE1rio.",
   estetica: "Escolha o servi\xE7o, marque o hor\xE1rio e venha relaxar.",
+  "clinica-estetica": "Agende uma avalia\xE7\xE3o e conte o que voc\xEA procura.",
+  tatuagem: "Mande a sua refer\xEAncia pelo WhatsApp.",
   academia: "Pe\xE7a uma aula experimental e conhe\xE7a o espa\xE7o.",
   advocacia: "O primeiro contato serve para entender a sua situa\xE7\xE3o e explicar as possibilidades.",
   contabilidade: "Pe\xE7a um or\xE7amento e conte a rotina da sua empresa.",
@@ -1442,7 +1819,7 @@ var SEGMENTOS = [
       { nome: "Verde pata", primaria: "#15803d", destaque: "#fb923c" },
       { nome: "Turquesa feliz", primaria: "#0e7490", destaque: "#fbbf24" }
     ],
-    modelos: ["patinhas", "vibrante", "natural"],
+    modelos: ["cartaz", "revista", "convite"],
     fonte: "amigavel",
     fonteSerifa: "artesanal",
     fonteSans: "amigavel"
@@ -1458,7 +1835,7 @@ var SEGMENTOS = [
       { nome: "Morango", primaria: "#be185d", destaque: "#fbbf77" },
       { nome: "Baunilha", primaria: "#a16207", destaque: "#f59e0b" }
     ],
-    modelos: ["forno", "aurora", "editorial", "noir", "papel"],
+    modelos: ["cartaz", "revista", "convite"],
     fonte: "artesanal",
     fonteSerifa: "artesanal",
     fonteSans: "amigavel"
@@ -1474,7 +1851,7 @@ var SEGMENTOS = [
       { nome: "Pimenta", primaria: "#9b1c1c", destaque: "#f2b134" },
       { nome: "Mostarda", primaria: "#b45309", destaque: "#fbbf24" }
     ],
-    modelos: ["mesa", "aurora", "editorial", "noir", "papel"],
+    modelos: ["cartaz", "revista", "convite"],
     fonte: "artesanal",
     fonteSerifa: "editorial",
     fonteSans: "forte"
@@ -1486,10 +1863,10 @@ var SEGMENTOS = [
     humor: "Preto com cobre ou dourado: estilo, tradi\xE7\xE3o e atitude, sem frescura.",
     paletas: [
       { nome: "Cobre", primaria: "#262626", destaque: "#c8873a" },
-      { nome: "Navalha", primaria: "#2b0f0f", destaque: "#e11d48" },
+      { nome: "Couro", primaria: "#2a1c14", destaque: "#cf9a5b" },
       { nome: "Ouro velho", primaria: "#232323", destaque: "#d4af37" }
     ],
-    modelos: ["estudio", "portfolio", "noir", "neon", "palco"],
+    modelos: ["cartaz", "revista", "convite"],
     fonte: "forte",
     fonteSerifa: "editorial",
     fonteSans: "forte"
@@ -1505,7 +1882,7 @@ var SEGMENTOS = [
       { nome: "Nude", primaria: "#a1695a", destaque: "#d9b99b" },
       { nome: "S\xE1lvia", primaria: "#5f7a6a", destaque: "#e6c79c" }
     ],
-    modelos: ["ritual", "fragrancia", "natural", "noir", "editorial", "clinica", "estudio", "papel"],
+    modelos: ["convite", "revista", "cartaz"],
     fonte: "luxo",
     fonteSerifa: "luxo",
     fonteSans: "moderna"
@@ -1520,7 +1897,7 @@ var SEGMENTOS = [
       { nome: "Petr\xF3leo", primaria: "#0f7c8a", destaque: "#2f9e6f" },
       { nome: "C\xE9u", primaria: "#2563eb", destaque: "#06b6d4" }
     ],
-    modelos: ["sorriso", "clinica", "natural", "noir"],
+    modelos: ["convite", "revista", "sorriso"],
     fonte: "moderna",
     fonteSerifa: "sobria",
     fonteSans: "moderna"
@@ -1536,7 +1913,7 @@ var SEGMENTOS = [
       { nome: "Lavanda", primaria: "#6b5b95", destaque: "#e6c79c" },
       { nome: "Terracota suave", primaria: "#a1695a", destaque: "#8fb8a8" }
     ],
-    modelos: ["natural", "escritorio", "clinica", "classico", "editorial", "papel"],
+    modelos: ["convite", "revista", "natural"],
     fonte: "elegante",
     fonteSerifa: "elegante",
     fonteSans: "moderna"
@@ -1552,7 +1929,7 @@ var SEGMENTOS = [
       { nome: "Menta", primaria: "#0f766e", destaque: "#84cc16" },
       { nome: "C\xE9u", primaria: "#2563eb", destaque: "#06b6d4" }
     ],
-    modelos: ["clinica", "natural", "noir", "editorial", "papel"],
+    modelos: ["convite", "revista", "clinica"],
     fonte: "moderna",
     fonteSerifa: "sobria",
     fonteSans: "moderna"
@@ -1568,7 +1945,7 @@ var SEGMENTOS = [
       { nome: "Grafite", primaria: "#2c3340", destaque: "#c0a062" },
       { nome: "Bord\xF4", primaria: "#5b1a2b", destaque: "#c8a35f" }
     ],
-    modelos: ["classico", "escritorio", "premio", "noir", "editorial", "papel"],
+    modelos: ["classico", "escritorio", "convite", "revista"],
     fonte: "sobria",
     fonteSerifa: "sobria",
     fonteSans: "moderna"
@@ -1583,7 +1960,7 @@ var SEGMENTOS = [
       { nome: "Grafite e areia", primaria: "#3b3a36", destaque: "#c8a97e" },
       { nome: "Musgo", primaria: "#3f4d3a", destaque: "#d2b48c" }
     ],
-    modelos: ["arquitetura", "escritorio", "classico", "fintech", "papel"],
+    modelos: ["convite", "cartaz", "revista"],
     fonte: "editorial",
     fonteSerifa: "editorial",
     fonteSans: "moderna"
@@ -1598,7 +1975,7 @@ var SEGMENTOS = [
       { nome: "Azul profundo", primaria: "#13405b", destaque: "#d6a03c" },
       { nome: "Musgo", primaria: "#3f4d3a", destaque: "#d2b48c" }
     ],
-    modelos: ["arquitetura", "planta", "noir", "escritorio", "portfolio", "papel"],
+    modelos: ["convite", "cartaz", "arquitetura"],
     fonte: "editorial",
     fonteSerifa: "editorial",
     fonteSans: "moderna"
@@ -1614,7 +1991,7 @@ var SEGMENTOS = [
       { nome: "Vermelho motor", primaria: "#b91c1c", destaque: "#fbbf24" },
       { nome: "Grafite e amarelo", primaria: "#27272a", destaque: "#facc15" }
     ],
-    modelos: ["oficina", "b2b", "noir"],
+    modelos: ["cartaz", "revista", "convite"],
     fonte: "forte",
     fonteSerifa: "editorial",
     fonteSans: "forte"
@@ -1630,7 +2007,7 @@ var SEGMENTOS = [
       { nome: "Neon", primaria: "#6d28d9", destaque: "#22d3ee" },
       { nome: "Fogo", primaria: "#ea580c", destaque: "#fde047" }
     ],
-    modelos: ["impacto", "neon", "vibrante", "estudio", "noir", "palco"],
+    modelos: ["cartaz", "revista", "convite"],
     fonte: "forte",
     fonteSerifa: "editorial",
     fonteSans: "forte"
@@ -1646,7 +2023,7 @@ var SEGMENTOS = [
       { nome: "Verde aprender", primaria: "#059669", destaque: "#f97316" },
       { nome: "Coral", primaria: "#e11d48", destaque: "#38bdf8" }
     ],
-    modelos: ["vibrante", "campus", "palco"],
+    modelos: ["convite", "revista", "cartaz"],
     fonte: "amigavel",
     fonteSerifa: "artesanal",
     fonteSans: "amigavel"
@@ -1662,7 +2039,7 @@ var SEGMENTOS = [
       { nome: "Esmeralda", primaria: "#0b3d2e", destaque: "#d4b062" },
       { nome: "Rosa antigo", primaria: "#6b3a4a", destaque: "#e7c9a9" }
     ],
-    modelos: ["fragrancia", "estudio", "noir", "editorial", "portfolio", "papel", "palco"],
+    modelos: ["convite", "cartaz", "revista"],
     fonte: "luxo",
     fonteSerifa: "luxo",
     fonteSans: "moderna"
@@ -1677,7 +2054,7 @@ var SEGMENTOS = [
       { nome: "Oliva", primaria: "#55612a", destaque: "#e3b04b" },
       { nome: "Mata", primaria: "#166534", destaque: "#a3e635" }
     ],
-    modelos: ["agro", "fragrancia", "editorial", "papel"],
+    modelos: ["convite", "cartaz", "revista"],
     fonte: "artesanal",
     fonteSerifa: "artesanal",
     fonteSans: "moderna"
@@ -1707,7 +2084,7 @@ var SEGMENTOS = [
       { nome: "Profundo", primaria: "#0c4a6e", destaque: "#fcd34d" },
       { nome: "Ilha", primaria: "#0e7490", destaque: "#fb923c" }
     ],
-    modelos: ["editorial", "noir", "papel", "palco"],
+    modelos: ["cartaz", "convite", "revista"],
     fonte: "elegante",
     fonteSerifa: "elegante",
     fonteSans: "moderna"
@@ -1722,7 +2099,7 @@ var SEGMENTOS = [
       { nome: "Roxo festa", primaria: "#581c87", destaque: "#f0abfc" },
       { nome: "Vinho", primaria: "#7f1d1d", destaque: "#fcd34d" }
     ],
-    modelos: ["estudio", "neon", "portfolio", "editorial", "papel", "palco"],
+    modelos: ["cartaz", "convite", "revista"],
     fonte: "editorial",
     fonteSerifa: "editorial",
     fonteSans: "forte"
@@ -1737,7 +2114,7 @@ var SEGMENTOS = [
       { nome: "Azul noite", primaria: "#0f1f3d", destaque: "#94a3b8" },
       { nome: "Preto e \xE2mbar", primaria: "#18181b", destaque: "#f59e0b" }
     ],
-    modelos: ["showroom", "noir", "palco"],
+    modelos: ["cartaz", "convite", "revista"],
     fonte: "forte",
     fonteSerifa: "editorial",
     fonteSans: "forte"
@@ -1765,7 +2142,7 @@ var SEGMENTOS = [
       { nome: "Azul fresco", primaria: "#0284c7", destaque: "#34d399" },
       { nome: "Verde limpo", primaria: "#0f766e", destaque: "#fde047" }
     ],
-    modelos: ["bento", "oficina", "vibrante"],
+    modelos: ["convite", "revista", "cartaz"],
     fonte: "amigavel",
     fonteSerifa: "sobria",
     fonteSans: "moderna"
@@ -1779,7 +2156,7 @@ var SEGMENTOS = [
       { nome: "Feira", primaria: "#0f5132", destaque: "#f2a900" },
       { nome: "Promo\xE7\xE3o", primaria: "#b91c1c", destaque: "#facc15" }
     ],
-    modelos: ["agro", "vibrante"],
+    modelos: ["convite", "revista", "cartaz"],
     fonte: "amigavel",
     fonteSerifa: "artesanal",
     fonteSans: "forte"
@@ -1796,20 +2173,20 @@ var GENERICO2 = {
     { nome: "Grafite", primaria: "#334155", destaque: "#38bdf8" },
     { nome: "Vinho", primaria: "#9f1239", destaque: "#fbbf24" }
   ],
-  modelos: ["noir", "premio", "escritorio", "editorial"],
+  modelos: ["convite", "revista", "escritorio", "premio"],
   fonte: "moderna",
   fonteSerifa: "editorial",
   fonteSans: "moderna"
 };
 var MODELOS_SERIFADOS = /* @__PURE__ */ new Set(["noir", "editorial", "fragrancia"]);
 var MODELOS_PESADOS = /* @__PURE__ */ new Set(["portfolio", "neon", "b2b", "campus", "impacto"]);
-var semAcento2 = (t) => (t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+var semAcento3 = (t) => (t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 var hash = (texto) => {
   let h = 0;
   for (let i = 0; i < texto.length; i++) h = h * 31 + texto.charCodeAt(i) >>> 0;
   return h;
 };
-var normalizar2 = (t) => semAcento2(t).replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
+var normalizar2 = (t) => semAcento3(t).replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
 var acha = (texto, s) => {
   const alvo = ` ${normalizar2(texto)} `;
   if (alvo.trim() === "") return false;
@@ -1858,8 +2235,8 @@ var ramoEfetivo = (ramo, empresa = "", segmentoIA = "") => {
 var todosOsSegmentos = () => [...SEGMENTOS, GENERICO2];
 var direcaoDeArte = (ramo, empresa = "") => {
   const segmento = segmentoDoRamo(ramo, empresa);
-  const paleta = segmento.paletas[hash(`${empresa}|cor`) % segmento.paletas.length];
-  return { segmento, paleta, modelos: segmento.modelos, fonte: segmento.fonte };
+  const paleta2 = segmento.paletas[hash(`${empresa}|cor`) % segmento.paletas.length];
+  return { segmento, paleta: paleta2, modelos: segmento.modelos, fonte: segmento.fonte };
 };
 var fonteDoModelo = (segmentoId, modeloId) => {
   const s = todosOsSegmentos().find((x) => x.id === segmentoId) || GENERICO2;
@@ -1905,40 +2282,6 @@ function semearConteudo(d, opcoes = {}) {
   }
   return saida;
 }
-
-// src/templates/sites/marca.ts
-var semAcento3 = (t) => (t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-var escapar = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-var REGISTRO = /\b(?:CRP|CRO|CRM|CRN|CREFITO|CREFONO|CRESS|CREA|CAU|CRC|CRECI|OAB)\b[\s:/\-.]*(?:[A-Z]{2}\b)?[\s:/\-.]*[\d][\d./\-]*/gi;
-var limparNomeDaMarca = (nome, cidade = "") => {
-  const original = (nome || "").replace(/\s+/g, " ").trim();
-  if (!original) return { marca: "", descritor: "" };
-  let texto = original.replace(REGISTRO, " ").replace(/\s+/g, " ").trim();
-  const cid = cidade.trim();
-  const partes = texto.split(/\s+[|–—]\s+|\s+-\s+|\s*\|\s*/).map((p) => p.trim()).filter(Boolean);
-  let marca2 = partes[0] || texto;
-  let descritor = partes.slice(1).join(" ").trim();
-  if (cid) {
-    const c = escapar(cid);
-    const emCidade = new RegExp(`\\s+(?:em|de|na|no|da|do|-|,|/)\\s+${c}(?:\\s*[-/,]\\s*[A-Za-z]{2})?\\s*$`, "i");
-    marca2 = marca2.replace(emCidade, "").trim();
-    descritor = descritor.replace(new RegExp(`\\s*(?:em|de|na|no|da|do|-|,|/)?\\s*${c}(?:\\s*[-/,]\\s*[A-Za-z]{2})?\\s*$`, "i"), "").trim();
-  }
-  if (!descritor && /\b(?:psic[óo]log|dentista|advogad|nutricionist|fisioterapeut|arquitet|m[ée]dic)[a-zç ]*\s+em\s+\S+(?:\s+\S+)?$/i.test(marca2) && cid) {
-    marca2 = marca2.replace(/\s+em\s+\S+(?:\s+\S+)?$/i, "").trim();
-  }
-  marca2 = marca2.replace(/[\s|–—,:;/-]+$/, "").trim();
-  if (semAcento3(marca2).length < 3) marca2 = original.replace(REGISTRO, "").replace(/\s+/g, " ").trim();
-  return { marca: marca2, descritor: descritor.replace(/[\s|–—,:;/-]+$/, "").trim() };
-};
-var limparSlogan = (slogan2, cidade = "") => {
-  let t = (slogan2 || "").replace(/\s+/g, " ").trim();
-  const cid = cidade.trim();
-  if (!t || !cid) return t;
-  const c = escapar(cid);
-  t = t.replace(new RegExp(String.raw`\s*(?:,|-|–|—)?\s*(?:em|de|na|no|da|do|para)\s+${c}(?:\s*[-/,]\s*[A-Za-z]{2})?(?=[.!?]?$)`, "i"), "").trim();
-  return new RegExp(String.raw`(^|[^\p{L}])${c}($|[^\p{L}])`, "iu").test(t) ? "" : t;
-};
 
 // src/templates/sites/premium-base.ts
 var FONTES = {
@@ -2269,9 +2612,9 @@ var cssComum = (d) => `
 .zap-fixo svg{width:30px;height:30px}}
 ${d.selo ? ".selo-leadsage{background:#0b0c0f;color:#8b90a0;text-align:center;padding:10px;font-size:12.5px}.selo-leadsage a{color:#e2e5ec;font-weight:700}" : ""}`;
 var pontoDeInsercao = (corpo) => {
-  const contato = corpo.indexOf('id="contato"');
-  if (contato >= 0) {
-    const inicio = corpo.lastIndexOf("<section", contato);
+  const contato2 = corpo.indexOf('id="contato"');
+  if (contato2 >= 0) {
+    const inicio = corpo.lastIndexOf("<section", contato2);
     if (inicio >= 0) return inicio;
   }
   const rodape3 = corpo.lastIndexOf("<footer");
@@ -2283,9 +2626,9 @@ var depoisDosServicos = (corpo) => {
   const fim2 = corpo.indexOf("</section>", m.index);
   return fim2 < 0 ? -1 : fim2 + "</section>".length;
 };
-var fundoDoModelo = (css) => /body\{[^}]*?background:\s*(#[0-9a-fA-F]{6}|#[0-9a-fA-F]{3})\b/.exec(css)?.[1] || "";
+var fundoDoModelo = (css2) => /body\{[^}]*?background:\s*(#[0-9a-fA-F]{6}|#[0-9a-fA-F]{3})\b/.exec(css2)?.[1] || "";
 var fundoEscuro = (fundo) => !!fundo && luminancia(fundo) < 0.12;
-var documentoPremium = (d, padrao, css, corpo, opcoes = {}) => {
+var documentoPremium = (d, padrao, css2, corpo, opcoes = {}) => {
   const f = d.fonte && FONTES[d.fonte] || padrao;
   const { cedo, resto } = secoesExtras(d, corpo);
   const extras = cedo + resto;
@@ -2302,7 +2645,7 @@ ${miolo.slice(i)}` : `${miolo.slice(0, pontoDeInsercao(miolo))}${cedo}
 ${miolo.slice(pontoDeInsercao(miolo))}`;
   }
   const { html, temMain } = envolverMain(miolo);
-  const fundo = fundoDoModelo(css);
+  const fundo = fundoDoModelo(css2);
   const escuro = opcoes.escuro ?? fundoEscuro(fundo);
   const fundoCombina = !!fundo && (escuro ? luminancia(fundo) < 0.05 : luminancia(fundo) > 0.72);
   const barra = barraAcaoMovel(linkTel(d), linkZap(d), ICONES.tel, ICONES.zap);
@@ -2313,7 +2656,7 @@ ${miolo.slice(pontoDeInsercao(miolo))}`;
 <meta name="viewport" content="width=device-width,initial-scale=1">
 ${cabecaSEO(d, d.schema || "LocalBusiness")}
 ${linkFontes(f)}
-<style>${cssRaiz(d, f)}${cssProfissional()}${cssComum(d)}${extras ? cssExtras(escuro, fundoCombina ? fundo : "") : ""}${css}${opcoes.semRevelacao ? "" : REVELACAO}</style>
+<style>${cssRaiz(d, f)}${cssProfissional()}${cssComum(d)}${extras ? cssExtras(escuro, fundoCombina ? fundo : "") : ""}${css2.replace(/&amp;/g, "&")}${opcoes.semRevelacao ? "" : REVELACAO}</style>
 </head>
 <body>
 ${temMain ? '<a class="pular" href="#conteudo">Pular para o conte\xFAdo</a>' : ""}
@@ -3021,6 +3364,267 @@ ${fim(d, rodapePremium(d))}`);
 };
 var LAYOUTS_PREMIUM = [aurora, clinica, oficina, estudio, escritorio, vibrante];
 
+// src/templates/sites/desejo.ts
+var canais = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+var misturar = (a, b, t) => {
+  const x = canais(a), y = canais(b);
+  return `#${x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, "0")).join("")}`;
+};
+var hex = (c, padrao) => /^#[0-9a-f]{6}$/i.test(c || "") ? c : padrao;
+var ESCUROS = /* @__PURE__ */ new Set(["barbearia", "fitness", "veiculos"]);
+var paleta = (d) => {
+  const p = hex(d.corPrimaria, "#1f4fd8"), a = hex(d.corDestaque, "#f59e0b");
+  const seg = d.segmento || "";
+  const escuro = ESCUROS.has(seg) || seg === "comida" && hashDe(`${d.empresa}|fundo`) % 2 === 0;
+  let bloco = p;
+  for (let i = 0; i < 40 && luminancia(bloco) > 0.1; i++) bloco = ajustarCor(bloco, -6);
+  const botao = escuro ? marcaLegivel(a) : marcaLegivel(p);
+  return escuro ? { escuro, bloco: misturar(bloco, "#121110", 0.35), bg: misturar("#121110", p, 0.05), alt: misturar("#1c1a19", p, 0.07), tx: "#f6f2ec", sub: "#bdb6ad", li: "#37322e", forte: a, botao } : { escuro, bloco, bg: misturar("#fffdfa", a, 0.03), alt: misturar("#f7f3ed", p, 0.05), tx: "#1d1a17", sub: "#5b554d", li: "#e2dbd1", forte: garantirContraste(p), botao };
+};
+var TITULOS = {
+  doces: ["Para levar ou comer aqui", "Deu vontade?"],
+  comida: ["O que servimos", "Deu fome?"],
+  barbearia: ["Escolha o seu servi\xE7o", "Reserve o seu hor\xE1rio"],
+  estetica: ["Escolha o seu cuidado", "Reserve o seu hor\xE1rio"],
+  odonto: ["Tratamentos", "Agende a sua avalia\xE7\xE3o"],
+  saude: ["Como podemos ajudar", "Agende o seu atendimento"],
+  mente: ["Formas de atendimento", "Vamos conversar?"],
+  juridico: ["Em que podemos ajudar", "Conte o seu caso"],
+  imoveis: ["Compra, venda e loca\xE7\xE3o", "Fale com um corretor"],
+  arquitetura: ["O que fazemos", "Conte o seu projeto"],
+  oficina: ["Servi\xE7os", "Pe\xE7a o seu or\xE7amento"],
+  pet: ["Cuidados", "Agende para o seu companheiro"],
+  fitness: ["Escolha como come\xE7ar", "Venha conhecer"],
+  educacao: ["O que voc\xEA encontra aqui", "Venha conhecer"],
+  turismo: ["A sua estadia", "Consulte a sua data"],
+  eventos: ["O que preparamos", "Conte a sua data"],
+  limpeza: ["Servi\xE7os", "Pe\xE7a o seu or\xE7amento"],
+  mercado: ["O que voc\xEA encontra aqui", "Fa\xE7a o seu pedido"],
+  moda: ["O que voc\xEA encontra aqui", "Venha conhecer"],
+  natureza: ["O que voc\xEA encontra aqui", "Fa\xE7a o seu pedido"],
+  veiculos: ["Como podemos ajudar", "Fale com a gente"]
+};
+var titulos = (d) => TITULOS[d.segmento || ""] || ["O que fazemos", "Vamos conversar?"];
+var linkDoServico = (d, s) => {
+  const zap = linkZap(d);
+  return zap && s.titulo.trim() ? `${zap.split("?")[0]}?text=${encodeURIComponent(`Ol\xE1! Vim pelo site da ${d.empresa} e quero saber sobre: ${s.titulo.trim()}.`)}` : "";
+};
+var nomeDoServico = (d, s) => {
+  const href = linkDoServico(d, s);
+  return href ? `<h3><a href="${href}" target="_blank" rel="noopener">${esc(s.titulo)}</a></h3>` : `<h3>${esc(s.titulo)}</h3>`;
+};
+var img = (src, alt, classe = "", tamanhos = "100vw", cedo = false) => {
+  const px = /^https:\/\/images\.pexels\.com\/photos\/\d+\/[a-z0-9.-]+\?w=\d+$/i.test(src);
+  const base = src.split("?")[0];
+  const v = px ? ` srcset="${[640, 1e3, 1600, 2e3].map((w) => `${base}?w=${w} ${w}w`).join(", ")}" sizes="${tamanhos}"` : "";
+  return `<img${classe ? ` class="${classe}"` : ""} src="${src}"${v} alt="${esc(alt)}"${cedo ? ' fetchpriority="high"' : ' loading="lazy"'}>`;
+};
+var topo = (d) => `<header class="topo"><div class="wrap"><a class="topo-marca" href="#">${logo(d)}<span>${esc(d.empresa)}</span></a>
+  <nav aria-label="Se\xE7\xF5es"><a href="#servicos">Servi\xE7os</a><a href="#sobre">Sobre</a><a href="#contato">Contato</a></nav>${ctaPrincipal(d, "Falar agora")}</div></header>`;
+var visita = (d) => {
+  const mapa = linkMapa(d), tel = linkTel(d), ig = linkInsta(d);
+  const c = [
+    d.endereco ? `<div><p class="rotulo">Onde</p><p>${esc(d.endereco)}</p><a href="${mapa}" target="_blank" rel="noopener">Abrir no mapa</a></div>` : "",
+    d.horario ? `<div><p class="rotulo">Quando</p><p>${esc(d.horario)}</p></div>` : "",
+    tel ? `<div><p class="rotulo">Fale com a gente</p><p>${esc(d.telefone)}</p>${ig ? `<a href="${ig}" target="_blank" rel="noopener">Ver no Instagram</a>` : `<a href="${tel}">Ligar</a>`}</div>` : ""
+  ].filter(Boolean);
+  return c.length ? `<section class="visita v-${c.length}" aria-label="Informa\xE7\xF5es para a visita"><div class="wrap">${c.join("")}</div></section>` : "";
+};
+var separar = (d, maximo) => {
+  const s = servicosValidos(d);
+  let com = s.filter((x) => urlImagem(x.foto)).slice(0, maximo);
+  if (com.length < 2) com = [];
+  return { com, sem: s.filter((x) => !com.includes(x)) };
+};
+var listaDeServicos = (d, l) => l.length ? `<ul class="sv-lista${l.length % 2 ? " impar" : ""}">${l.map((s) => `<li>${nomeDoServico(d, s)}<p>${esc(s.descricao)}</p></li>`).join("")}</ul>` : "";
+var cabecaServicos = (d) => `<div class="cab"><h2>${titulos(d)[0]}</h2></div>`;
+var servicosEmFotos = (d) => {
+  const { com, sem } = separar(d, 4);
+  if (!com.length && !sem.length) return "";
+  return `<section class="sec servicos" id="servicos"><div class="wrap" id="pedido">${cabecaServicos(d)}
+  ${com.length ? `<div class="sv-fotos n${com.length}">${com.map((s) => `<article>${`<div class="qd">${img(urlImagem(s.foto), s.titulo, "", "(max-width:760px) 90vw, 30vw")}</div>`}${nomeDoServico(d, s)}<p>${esc(s.descricao)}</p></article>`).join("")}</div>` : ""}
+  ${listaDeServicos(d, sem)}</div></section>`;
+};
+var servicosEmLinhas = (d) => {
+  const { com, sem } = separar(d, 3);
+  if (!com.length && !sem.length) return "";
+  return `<section class="sec servicos" id="servicos"><div class="wrap" id="pedido">${cabecaServicos(d)}
+  ${com.map((s) => `<article class="linha"><div class="qd">${img(urlImagem(s.foto), s.titulo, "", "(max-width:760px) 90vw, 50vw")}</div><div class="linha-tx">${nomeDoServico(d, s)}<p>${esc(s.descricao)}</p>${linkDoServico(d, s) ? `<a class="ir" href="${linkDoServico(d, s)}" target="_blank" rel="noopener">Perguntar no WhatsApp</a>` : ""}</div></article>`).join("")}
+  ${listaDeServicos(d, sem)}</div></section>`;
+};
+var sobre = (d, texto, foto) => {
+  const dif = d.secoes?.diferenciais === false ? [] : (d.diferenciais || []).filter((x) => x.titulo?.trim() && x.texto?.trim()).slice(0, 4);
+  return `<section class="sec sobre${foto ? "" : " sem-foto"}" id="sobre"><div class="wrap">
+  ${foto ? `<div class="qd alto">${img(foto, d.empresa, "", "(max-width:760px) 90vw, 45vw")}</div>` : ""}
+  <div><h2>${esc(d.empresa)}</h2><p class="lead">${texto}</p>
+  ${dif.length ? `<dl class="dif n${dif.length}" id="diferenciais">${dif.map((x) => `<div><dt>${esc(x.titulo)}</dt><dd>${esc(x.texto)}</dd></div>`).join("")}</dl>` : '<span id="diferenciais"></span>'}</div>
+</div></section>`;
+};
+var mural = (d, l) => {
+  if (!l.length) return "";
+  return `<section class="mural m${l.length}" aria-label="Fotos"><div class="wrap">${l.map((s, i) => `<div class="qd">${img(s, `${d.empresa}, foto ${i + 1}`, "", "(max-width:760px) 50vw, 40vw")}</div>`).join("")}</div></section>`;
+};
+var vozes = (d) => {
+  const l = depoimentosValidos(d);
+  return l.length ? `<section class="sec vozes"><div class="wrap n${l.length}">${l.map((x) => `<figure><blockquote>\u201C${esc(x.texto)}\u201D</blockquote>${x.autor ? `<figcaption>${esc(x.autor)}</figcaption>` : ""}</figure>`).join("")}</div></section>` : "";
+};
+var contato = (d) => {
+  const passos = d.secoes?.passos === false ? [] : (d.passos || []).filter((x) => x.titulo?.trim() && x.texto?.trim()).slice(0, 3);
+  const mapa = linkMapa(d);
+  return `<section class="contato" id="contato"><div class="wrap" id="chamada"><div><h2>${titulos(d)[1]}</h2>
+  <div class="btns">${ctaPrincipal(d, "Chamar no WhatsApp")}${mapa ? `<a class="btn btn-2" href="${mapa}" target="_blank" rel="noopener">Como chegar</a>` : ""}</div></div>
+  ${passos.length ? `<ol id="passos">${passos.map((x) => `<li><b>${esc(x.titulo)}</b><p>${esc(x.texto)}</p></li>`).join("")}</ol>` : '<span id="passos"></span>'}</div></section>`;
+};
+var SERIFADAS = /* @__PURE__ */ new Set(["elegante", "artesanal", "luxo", "editorial", "sobria"]);
+var css = (d, m) => {
+  const c = paleta(d);
+  const serifa = SERIFADAS.has(d.fonte || "");
+  const longo = (d.slogan || "").length > 34;
+  const larga = d.fonte === "forte" || d.fonte === "sobria";
+  const max = (longo ? 4.4 : 5.2) * (larga ? 0.84 : d.fonte === "luxo" ? 1.16 : 1);
+  return `
+body{background:${c.bg};color:${c.tx}}
+.wrap{width:min(1240px,calc(100vw - clamp(40px,8vw,128px)))}
+h1,h2,h3{font-weight:${serifa ? 500 : 700};color:inherit}
+h1{font-size:clamp(2.35rem,${(max * 1.32).toFixed(2)}vw,${max.toFixed(2)}rem);line-height:1.02;letter-spacing:${serifa ? "-.02em" : "-.035em"};margin:0;max-width:13ch}
+h2{font-size:clamp(1.9rem,3.6vw,3.1rem);line-height:1.06;letter-spacing:-.02em;margin:0}
+h3{font-size:clamp(1.25rem,1.7vw,1.5rem);line-height:1.2;margin:0 0 8px}
+h3 a{background:linear-gradient(currentColor,currentColor) 0 100%/0 1px no-repeat;transition:background-size .3s}h3 a:hover{background-size:100% 1px}
+.qd{overflow:hidden;background:${c.alt}}.qd img{width:100%;height:100%;object-fit:cover;transition:transform .7s cubic-bezier(.2,.7,.2,1)}.qd:hover img{transform:scale(1.025)}
+.btn{border-radius:6px;min-height:54px;padding:0 26px;font-size:16px;font-weight:600}
+.btn-1{background:${c.botao};color:${letraSobre(c.botao)}}.btn-1:hover{background:${ajustarCor(c.botao, c.escuro ? 14 : -14)}}
+.btn-2{background:transparent;color:inherit;box-shadow:inset 0 0 0 1.5px currentColor}
+.btns{display:flex;flex-wrap:wrap;gap:12px}
+.topo .wrap{display:flex;align-items:center;gap:32px;min-height:84px}
+.topo-marca{display:flex;align-items:center;gap:12px;font-family:var(--fonte-t);font-size:20px;font-weight:${serifa ? 600 : 700};letter-spacing:-.01em;margin-right:auto;min-width:0}
+.topo-marca .logo-iniciais{display:none}.topo-marca .logo-img{height:46px;width:auto;max-width:150px;object-fit:contain}
+.topo nav{display:flex;gap:28px;font-size:15.5px}.topo nav a:hover{text-decoration:underline;text-underline-offset:6px}
+.topo .btn{min-height:46px;padding:0 20px;font-size:15px}
+.capa p{font-size:clamp(1.05rem,1.35vw,1.25rem);line-height:1.5;max-width:44ch;margin:0}
+.capa .ramo{font-size:1rem;font-weight:600;margin:0}
+.nota{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:15px}.nota .estrelas{color:#f2b01e;letter-spacing:1px}
+.sec{padding:clamp(64px,9vw,128px) 0}
+.cab{margin-bottom:clamp(28px,4vw,56px)}
+.visita{border-bottom:1px solid ${c.li}}.visita .wrap{display:grid;gap:clamp(24px,4vw,64px);padding:clamp(28px,3.4vw,48px) 0}
+.v-3 .wrap{grid-template-columns:1.2fr 1.2fr 1fr}.v-2 .wrap{grid-template-columns:1fr 1fr}
+.visita p{font-size:clamp(1.05rem,1.3vw,1.2rem);line-height:1.4;margin:0 0 6px}.visita .rotulo{font-size:15px;font-weight:600;color:${c.sub};margin-bottom:4px}
+.visita a{color:${c.forte};font-weight:600;text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:1px;display:inline-block;padding:6px 0}
+.servicos p,.dif dd{color:${c.sub};margin:0;line-height:1.55;max-width:46ch}
+.sv-lista{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;column-gap:clamp(28px,5vw,80px)}
+.sv-lista li{border-top:1px solid ${c.li};padding:26px 0 30px}.sv-lista.impar li:last-child{grid-column:1/-1}
+.sobre{background:${c.alt}}.sobre .wrap{display:grid;grid-template-columns:5fr 6fr;gap:clamp(32px,6vw,96px);align-items:center}.sobre.sem-foto .wrap{grid-template-columns:1fr}
+.qd.alto{aspect-ratio:4/5}.lead{font-size:clamp(1.15rem,1.6vw,1.4rem);line-height:1.5;margin:22px 0 0;max-width:40ch}
+.dif{margin:clamp(28px,3.4vw,48px) 0 0;display:grid;grid-template-columns:1fr 1fr;gap:24px 36px}.dif dt{font-weight:700;margin-bottom:4px}.dif dd{font-size:16px}.dif.n3 div:last-child{grid-column:1/-1}
+.mural{padding:clamp(56px,7vw,104px) 0}.mural .wrap{display:grid;gap:clamp(12px,1.6vw,24px)}
+.m1 .qd{aspect-ratio:21/9}.m2 .wrap{grid-template-columns:3fr 2fr}.m2 .qd{height:clamp(260px,36vw,520px)}
+.m3 .wrap{grid-template-columns:5fr 4fr 3fr;align-items:start}.m3 .qd:nth-child(1){aspect-ratio:4/5}.m3 .qd:nth-child(2){aspect-ratio:1}.m3 .qd:nth-child(3){aspect-ratio:4/3}
+.m4 .wrap,.m5 .wrap,.m6 .wrap{grid-template-columns:repeat(12,1fr)}.m4 .qd,.m5 .qd,.m6 .qd{height:clamp(200px,25vw,370px);grid-column:span 5}.m4 .qd:nth-child(1),.m4 .qd:nth-child(4){grid-column:span 7}
+.m5 .qd:nth-child(1){grid-column:span 7}.m5 .qd:nth-child(n+3),.m6 .qd{grid-column:span 4}
+.vozes .wrap{display:grid;gap:clamp(28px,4vw,64px)}.vozes .n2{grid-template-columns:1fr 1fr}.vozes .n3{grid-template-columns:1fr 1fr 1fr}
+.vozes figure{margin:0}.vozes blockquote{margin:0 0 16px;font-family:var(--fonte-t);font-size:clamp(1.15rem,1.6vw,1.45rem);line-height:1.4}.vozes .n1 blockquote{font-size:clamp(1.5rem,3vw,2.5rem);line-height:1.25;max-width:26ch}.vozes figcaption{color:${c.sub};font-size:15px}
+.contato{background:${c.bloco};color:#fff;padding:clamp(64px,8vw,120px) 0}.contato .wrap{display:grid;grid-template-columns:1fr 1fr;gap:clamp(36px,6vw,96px);align-items:start}
+.contato h2{font-size:clamp(2.2rem,5vw,4.2rem);max-width:11ch;margin-bottom:32px}.contato .btn-1{background:#fff;color:#17150f}.contato .btn-1:hover{background:#ece7df}
+.contato ol{list-style:none;margin:0;padding:0;display:grid}.contato li{border-top:1px solid rgba(255,255,255,.28);padding:18px 0 20px}.contato li:last-child{border-bottom:1px solid rgba(255,255,255,.28)}.contato li b{font-size:1.15rem}.contato li p{margin:4px 0 0;color:rgba(255,255,255,.86)}
+${cssRodape("rp", "#141210", "#c9c2b8")}
+.rp-logo-iniciais{display:none!important}.rp h4{text-transform:none;letter-spacing:0;font-family:var(--fonte-c)}.credito{background:#141210;color:#8f887e;font-size:13px;padding:0 0 22px;margin:0 auto}
+${CAPAS[m](c)}
+@media(max-width:900px){.topo nav{display:none}.sobre .wrap,.contato .wrap,.vozes .wrap{grid-template-columns:1fr!important}.qd.alto{aspect-ratio:4/4.4}}
+@media(max-width:760px){.wrap{width:calc(100vw - 40px)}.topo .wrap{min-height:68px}.topo-marca{font-size:18px}.visita .wrap{grid-template-columns:1fr!important;gap:20px}.sv-lista{grid-template-columns:1fr}.sv-lista li{padding:20px 0 22px}
+  .dif{grid-template-columns:1fr;gap:18px}.mural .wrap{grid-template-columns:1fr 1fr!important}.mural .qd{grid-column:auto!important;height:auto!important;aspect-ratio:1!important}.mural:not(.m2):not(.m4):not(.m6) .qd:first-child{grid-column:1/-1!important;aspect-ratio:4/3!important}
+  .btns .btn{width:100%}.nota{font-size:14.5px}}
+`;
+};
+var GRADE_DE_FOTOS = `
+.sv-fotos{display:grid;gap:clamp(16px,2vw,28px);margin-bottom:clamp(32px,4.5vw,64px)}.sv-fotos .qd{aspect-ratio:4/5;margin-bottom:18px}
+.sv-fotos.n2{grid-template-columns:1fr 1fr}.sv-fotos.n2 .qd{aspect-ratio:5/4}.sv-fotos.n3{grid-template-columns:repeat(3,1fr)}.sv-fotos.n4{grid-template-columns:repeat(4,1fr)}
+@media(max-width:1000px){.sv-fotos.n4{grid-template-columns:1fr 1fr}}
+@media(max-width:760px){.sv-fotos{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;margin-inline:-20px;padding-inline:20px;scrollbar-width:none}.sv-fotos::-webkit-scrollbar{display:none}.sv-fotos article{flex:0 0 76%;scroll-snap-align:center}.sv-fotos .qd,.sv-fotos.n2 .qd{aspect-ratio:4/5}}`;
+var CAPAS = {
+  cartaz: (c) => `
+.topo{position:absolute;inset:0 0 auto;z-index:5;color:#fff}
+.capa{position:relative;isolation:isolate;display:flex;align-items:flex-end;min-height:min(100svh,900px);color:#fff;background:${c.bloco}}
+.capa>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
+.capa::after{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(12,10,8,.55),rgba(12,10,8,0) 24%),linear-gradient(75deg,rgba(12,10,8,.82),rgba(12,10,8,.42) 48%,rgba(12,10,8,.08) 78%)}
+.capa.lisa::after{background:radial-gradient(circle at 85% 15%,rgba(255,255,255,.14),transparent 55%)}
+.capa .wrap{display:grid;gap:22px;padding:140px 0 clamp(48px,6vw,84px)}.capa .btns{margin-top:10px}
+${GRADE_DE_FOTOS}
+@media(max-width:760px){.capa{min-height:calc(100svh - 70px)}.capa::after{background:linear-gradient(180deg,rgba(12,10,8,.55),rgba(12,10,8,.05) 26%,rgba(12,10,8,.35) 48%,rgba(12,10,8,.9) 82%)}.capa .wrap{gap:16px;padding-bottom:36px}}`,
+  revista: (c) => `
+.topo{background:${c.bloco};color:#fff}
+.capa{background:${c.bloco};color:#fff}.capa .par{display:grid;grid-template-columns:1fr 1fr;min-height:min(calc(100svh - 84px),780px)}
+.capa .par>div:first-child{display:grid;align-content:center;gap:24px;padding:48px clamp(28px,5vw,80px) 64px max(calc((100vw - 1240px)/2),clamp(20px,4vw,64px))}
+.capa .qd{position:relative;min-height:420px}.capa .qd img{position:absolute;inset:0}
+.capa.lisa .par{grid-template-columns:1fr;min-height:520px;background:radial-gradient(circle at 85% 15%,rgba(255,255,255,.14),transparent 55%)}
+.capa .btn-1{background:#fff;color:#17150f}.capa .btn-1:hover{background:#ece7df}
+.linha{display:grid;grid-template-columns:7fr 5fr;gap:clamp(28px,5vw,80px);align-items:center;margin-bottom:clamp(36px,5vw,80px)}.linha .qd{aspect-ratio:16/10}.linha:nth-of-type(even){grid-template-columns:5fr 7fr}.linha:nth-of-type(even) .qd{order:2}
+.linha h3{font-size:clamp(1.6rem,2.8vw,2.4rem);letter-spacing:-.015em;margin-bottom:12px}.linha p{font-size:1.1rem}.ir{display:inline-block;margin-top:14px;padding:6px 0;font-weight:600;color:${c.forte};text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:1px}
+@media(max-width:900px){.capa .par{grid-template-columns:1fr;min-height:0}.capa .qd{order:-1;min-height:0;aspect-ratio:1/1;max-height:52svh;width:100%}.capa .par>div:first-child{gap:16px;padding:28px 20px 36px}
+  .linha,.linha:nth-of-type(even){grid-template-columns:1fr;gap:18px}.linha:nth-of-type(even) .qd{order:0}.linha h3{margin-bottom:6px}}`,
+  convite: (c) => `
+.topo{border-bottom:1px solid ${c.li}}
+.capa{padding-top:clamp(36px,5vw,72px)}.capa .cima{display:grid;grid-template-columns:7fr 4fr;gap:clamp(28px,5vw,80px);align-items:end;margin-bottom:clamp(28px,4vw,56px)}
+.capa .lado{display:grid;gap:20px}.capa .lado p{color:${c.sub}}.capa .ramo{color:${c.forte}!important}.capa h1{margin-top:12px}
+.capa .larga{height:clamp(300px,min(46vw,62svh),640px)}
+.capa.lisa{background:radial-gradient(circle at 90% 0,${c.alt},transparent 60%);padding-bottom:64px}
+${GRADE_DE_FOTOS}
+@media(max-width:900px){.capa .cima{grid-template-columns:1fr;gap:18px}.capa .larga{height:auto;aspect-ratio:4/4.2;max-height:56svh;width:100%}}`
+};
+var renderizar = (m) => (dBruto) => {
+  const cta = achar(dBruto.categoria).cta.principal;
+  const d = { ...dBruto, ctaPrincipal: dBruto.ctaPrincipal?.trim() || cta };
+  const capa = urlImagem(d.capa), segunda = urlImagem(d.fotoSobre);
+  const subtitulo = achar(d.categoria).subtitulo;
+  const partes = partirSobre(d, subtitulo, "Fale com a gente e conte o que voc\xEA precisa.");
+  const [capaTx, sobreTx] = partes[0].length < 60 && subtitulo ? [esc(subtitulo), esc((d.sobre || "").trim()) || partes[1]] : partes;
+  const h1 = `<h1>${esc(d.slogan || d.empresa)}</h1>`;
+  const ramo = d.categoria ? `<p class="ramo">${esc(d.categoria)}</p>` : "";
+  const nota = seloGoogle(d, "nota");
+  const btns = `<div class="btns">${ctaPrincipal(d)}<a class="btn btn-2" href="#servicos">Ver servi\xE7os</a></div>`;
+  const lisa = capa ? "" : " lisa";
+  const abre = m === "cartaz" ? `<section class="capa${lisa}">${capa ? img(capa, d.empresa, "", "100vw", true) : ""}<div class="wrap">${ramo}${h1}<p>${capaTx}</p>${btns}${nota}</div></section>` : m === "revista" ? `<section class="capa${lisa}"><div class="par"><div>${ramo}${h1}<p>${capaTx}</p>${btns}${nota}</div>${capa ? `<div class="qd">${img(capa, d.empresa, "", "(max-width:900px) 100vw, 50vw", true)}</div>` : ""}</div></section>` : `<section class="capa${lisa}"><div class="wrap"><div class="cima"><div>${ramo}${h1}</div><div class="lado"><p>${capaTx}</p>${btns}${nota}</div></div>${capa ? `<div class="qd larga">${img(capa, d.empresa, "", "(max-width:760px) 90vw, 1240px", true)}</div>` : ""}</div></section>`;
+  const usadas = /* @__PURE__ */ new Set([capa, segunda, ...separar(d, m === "revista" ? 3 : 4).com.map((s) => urlImagem(s.foto))]);
+  const resto = fotos(d).filter((f) => !usadas.has(f)).slice(0, m === "cartaz" ? 3 : 4);
+  const serv = m === "revista" ? servicosEmLinhas(d) : servicosEmFotos(d);
+  const deBanco = [d.capa, d.fotoSobre, ...d.galeria || [], ...(d.servicos || []).map((s) => s.foto)].some(ehFotoDeBanco);
+  const corpo = `${topo(d)}
+${abre}
+${visita(d)}
+${serv}
+${sobre(d, sobreTx, segunda && segunda !== capa ? segunda : "")}
+${mural(d, resto)}
+${vozes(d)}
+${contato(d)}
+${fim(d, rodapePremium(d).replace("</footer>", `${deBanco ? '<p class="credito wrap">Fotos ilustrativas: Pexels</p>' : ""}</footer>`))}`;
+  return documentoPremium(d, FONTES[d.fonte || ""] || FONTES.moderna, css(d, m), corpo, { escuro: paleta(d).escuro });
+};
+var mini = (dentro) => ({ corPrimaria: p, corDestaque: a }) => `<svg viewBox="0 0 160 110" xmlns="http://www.w3.org/2000/svg">${dentro(p, a)}</svg>`;
+var LAYOUTS_DESEJO = [
+  {
+    id: "cartaz",
+    nome: "Cartaz",
+    descricao: "A foto ocupa a tela toda e a promessa vem por cima. Servi\xE7os em fotos grandes.",
+    nichos: ["Restaurantes", "Barbearias", "Padarias", "Pet shops", "Oficinas", "Academias"],
+    miniatura: mini((p, a) => `<rect width="160" height="110" fill="#3b332c"/><circle cx="118" cy="36" r="26" fill="${p}" opacity=".7"/><rect x="10" y="42" width="78" height="9" fill="#fff"/><rect x="10" y="55" width="56" height="9" fill="#fff"/><rect x="10" y="70" width="30" height="8" rx="2" fill="${a}"/><rect y="86" width="160" height="24" fill="#fffdfa"/><rect x="10" y="92" width="42" height="18" fill="#d8cfc3"/><rect x="58" y="92" width="42" height="18" fill="#d8cfc3"/><rect x="106" y="92" width="42" height="18" fill="#d8cfc3"/>`),
+    render: renderizar("cartaz")
+  },
+  {
+    id: "revista",
+    nome: "Revista",
+    descricao: "Metade cor da marca, metade foto. Servi\xE7os em linhas grandes que alternam foto e texto.",
+    nichos: ["Confeitarias", "Est\xE9tica", "Pet shops", "Cl\xEDnicas", "Imobili\xE1rias"],
+    miniatura: mini((p, a) => `<rect width="160" height="110" fill="#fffdfa"/><rect width="80" height="66" fill="${p}"/><rect x="80" width="80" height="66" fill="#d8cfc3"/><circle cx="122" cy="32" r="18" fill="${a}" opacity=".6"/><rect x="10" y="22" width="56" height="7" fill="#fff"/><rect x="10" y="33" width="42" height="7" fill="#fff"/><rect x="10" y="47" width="24" height="7" rx="2" fill="#fff"/><rect x="10" y="76" width="82" height="34" fill="#d8cfc3"/><rect x="102" y="84" width="44" height="6" fill="#1d1a17"/>`),
+    render: renderizar("revista")
+  },
+  {
+    id: "convite",
+    nome: "Convite",
+    descricao: "T\xEDtulo grande sobre fundo claro, foto larga logo abaixo e as informa\xE7\xF5es da visita na sequ\xEAncia.",
+    nichos: ["Cl\xEDnicas", "Sal\xF5es", "Hot\xE9is", "Lojas", "Arquitetura", "Escolas"],
+    miniatura: mini((p, a) => `<rect width="160" height="110" fill="#fffdfa"/><rect x="10" y="16" width="80" height="8" fill="#1d1a17"/><rect x="10" y="28" width="60" height="8" fill="#1d1a17"/><rect x="108" y="28" width="30" height="8" rx="2" fill="${p}"/><rect x="10" y="46" width="140" height="44" fill="#d8cfc3"/><circle cx="104" cy="68" r="15" fill="${a}" opacity=".6"/><rect x="10" y="97" width="36" height="4" fill="#9a9187"/><rect x="60" y="97" width="36" height="4" fill="#9a9187"/><rect x="110" y="97" width="36" height="4" fill="#9a9187"/>`),
+    render: renderizar("convite")
+  }
+];
+
 // src/templates/sites/premium2.ts
 var contatoLinhas = (d, classe) => {
   const mapa = linkMapa(d), tel = linkTel(d), ig = linkInsta(d);
@@ -3218,7 +3822,7 @@ ${servicos.length ? `<section class="sec" id="servicos"><div class="wrap"><div c
   ${foto2 ? `<div class="foto"><img src="${foto2}" alt="${esc(d.empresa)}" loading="lazy"></div>` : ""}
   <div><span class="eyebrow">Nossa hist\xF3ria</span><h2>${esc(d.empresa)}</h2><p>${sobreTxt}</p></div>
 </div></section>
-${galeriaHtml(d, "galeria", "Um pouco do nosso espa\xE7o")}
+${galeriaHtml(d, "galeria", "Em fotos")}
 ${depoimentosHtml(d, "vozes", "Palavras de quem j\xE1 esteve aqui")}
 ${blocoContato2(d, "contato", "Vamos marcar o seu hor\xE1rio?", "Chame no WhatsApp e escolhemos juntos o melhor dia.")}
 ${fim(d, rodapePremium(d))}`);
@@ -4692,7 +5296,7 @@ var rodape2 = (d, classe = "rd") => {
     ${d.horario ? `<span>${esc(d.horario)}</span>` : ""}</div>
 </div><div class="wrap ${classe}-fim">\xA9 ${(/* @__PURE__ */ new Date()).getFullYear()} ${esc(d.empresa)}${d.cidade ? ` \xB7 ${esc(d.cidade)}` : ""}</div></footer>`;
 };
-var vozes = (d, classe, tit = "O que dizem de n\xF3s") => {
+var vozes2 = (d, classe, tit = "O que dizem de n\xF3s") => {
   const lista = depoimentosValidos(d);
   if (!lista.length) return "";
   return `<section class="${classe}" id="vozes"><div class="wrap"><h2 class="rev">${tit}</h2><div class="${classe}-lista">${lista.map((x, i) => `<figure class="${classe}-v rev" style="--r:${i}"><span class="estrelas">\u2605\u2605\u2605\u2605\u2605</span><blockquote>\u201C${esc(x.texto)}\u201D</blockquote>${x.autor ? `<figcaption>${esc(x.autor)}</figcaption>` : ""}</figure>`).join("")}</div></div></section>`;
@@ -4898,7 +5502,7 @@ var cssGaleriaQueSobrou = `
 .cn-gal figure{margin:0;aspect-ratio:4/3;border-radius:var(--raio,24px);overflow:hidden;border:1px solid var(--linha,rgba(0,0,0,.1))}
 .cn-gal img{width:100%;height:100%;object-fit:cover;transition:transform 1s var(--ease,ease)}.cn-gal figure:hover img{transform:scale(1.05)}
 `;
-var documentoCinema = (d, par, css, corpo, escuro = true, serifa = true) => {
+var documentoCinema = (d, par, css2, corpo, escuro = true, serifa = true) => {
   const rodapeAt = corpo.lastIndexOf("<footer");
   const extra = galeriaQueSobrou(d, corpo);
   const miolo = extra && rodapeAt >= 0 ? `${corpo.slice(0, rodapeAt)}${extra}
@@ -4906,7 +5510,7 @@ ${corpo.slice(rodapeAt)}` : corpo;
   return documentoPremium(
     d,
     par,
-    `${css}${cssComum2(d)}${cssGaleriaQueSobrou}${cssExtrasCinema(escuro, serifa)}`,
+    `${css2}${cssComum2(d)}${cssGaleriaQueSobrou}${cssExtrasCinema(escuro, serifa)}`,
     `<div id="topo"></div>${miolo}${fim(d, "")}`,
     { escuro, semRevelacao: true }
   );
@@ -5033,7 +5637,7 @@ ${servicos.length ? `<section class="sec nr-serv" id="servicos"><div class="wrap
 ${faixa(servicos.map((s) => s.titulo), "marq nr-faixa")}` : ""}
 ${nums.length >= 2 ? `<section class="sec nr-num"><div class="wrap"><div class="vidro rev">${nums.map((n) => n.valor !== void 0 ? contador(n.valor, n.rotulo, "nr-ct") : `<div class="nr-ct"><b>${n.texto}</b><span>${esc(n.rotulo)}</span></div>`).join("")}</div></div></section>` : ""}
 ${fotosGal.length >= 2 ? `<section class="nr-gal"><div class="marq"><div class="marq-t">${[0, 1, 2].map(() => fotosGal.map((src, i) => `<figure><img src="${src}" alt="${esc(d.empresa)} \u2014 foto ${i + 1}" loading="lazy"></figure>`).join("")).join("")}</div></div></section>` : ""}
-${vozes(d, "nr-vozes")}
+${vozes2(d, "nr-vozes")}
 <section class="nr-cta" id="contato"><div class="wrap"><div class="nr-cta-in vidro rev">
   <div><p class="rot">Contato</p><h2>${palavras("Vamos conversar?", 0)}</h2><p>Chame agora e receba atendimento direto, sem rob\xF4 e sem complica\xE7\xE3o.</p>
     <div class="nr-acoes">${ctaPrincipal(d, "Chamar no WhatsApp", "bt-cheio")}${linkMapa(d) ? `<a class="vidro-bt" href="${linkMapa(d)}" target="_blank" rel="noopener">${ICONES.mapa}Como chegar</a>` : ""}</div></div>
@@ -5164,7 +5768,7 @@ ${fotosD.length >= 3 ? `<section class="pf-ex" id="explore"><div class="pf-palco
   <div class="pf-fila b">${[...fotosD].reverse().concat([...fotosD].reverse()).map((src) => `<figure><div class="tem-foto" style="background-image:url('${src}')"></div></figure>`).join("")}</div>
 </div></section>` : ""}
 ${nums.length >= 2 ? `<section class="sec"><div class="wrap"><div class="pf-num">${nums.map((n) => n.valor !== void 0 ? contador(n.valor, n.rotulo, "pf-ct") : `<div class="pf-ct"><b>${n.texto}</b><span>${esc(n.rotulo)}</span></div>`).join("")}</div></div></section>` : ""}
-${vozes(d, "nr-vozes")}
+${vozes2(d, "nr-vozes")}
 <section class="pf-fim" id="contato">
   <div class="marq"><div class="marq-t">${gigante}</div></div>
   <div class="wrap pf-ctt"><div>${contatoLinhas2(d, "pf-lin")}</div><div class="pf-ctt-acoes">${ctaPrincipal(d, "Chamar no WhatsApp", "bt-cheio")}${linkMapa(d) ? `<a class="vidro-bt" href="${linkMapa(d)}" target="_blank" rel="noopener">${ICONES.mapa}Como chegar</a>` : ""}</div></div>
@@ -5270,7 +5874,7 @@ ${nav(d, [["#historia", "Sobre"], ["#filosofia", "Filosofia"], ["#servicos", "Se
   <a class="vidro-bt rev" href="#contato">Vamos conversar${ICONES.seta}</a></div></section>
 ${servicos.length ? `<section class="sec ed-serv" id="servicos"><div class="wrap"><h2 class="rev">O que <em style="font-style:italic;color:var(--c2c)">oferecemos</em></h2>
   <div>${servicos.map((s, i) => `<article class="ed-lin rev"><span class="n">${pad22(i + 1)}</span><h3>${esc(s.titulo)}</h3><p>${esc(s.descricao)}</p><span class="s">${ICONES.seta}</span></article>`).join("")}</div></div></section>` : ""}
-${vozes(d, "nr-vozes")}
+${vozes2(d, "nr-vozes")}
 <section class="ed-ctt" id="contato"><div class="wrap">
   <div class="rev-l"><p class="rot">Contato</p><h2>${palavras("Venha nos conhecer", 0)}</h2><p class="ed-t">Chame agora e receba atendimento direto.</p>
     <div class="ed-btns" style="justify-content:flex-start">${ctaPrincipal(d, "Chamar no WhatsApp", "bt-cheio")}${linkMapa(d) ? `<a class="vidro-bt" href="${linkMapa(d)}" target="_blank" rel="noopener">${ICONES.mapa}Como chegar</a>` : ""}</div></div>
@@ -5377,7 +5981,7 @@ ${servicos.length ? `<section class="sec" id="servicos"><div class="wrap"><h2 cl
   <div class="nx-grade">${servicos.map((s, i) => `<article class="nx-card vidro rev"><span class="n">${pad23(i + 1)}</span><span class="ic">${iconeDoServico(i)}</span><h3>${esc(s.titulo)}</h3>${s.descricao ? `<p>${esc(s.descricao)}</p>` : ""}</article>`).join("")}</div></div></section>` : ""}
 ${fotosGal.length >= 3 ? `<section class="sec"><div class="wrap"><h2 class="nx-t rev">D\xE1 uma <em>olhada</em></h2><div class="nx-gal">${fotosGal.slice(0, 4).map((src, i) => `<figure class="rev"><img src="${src}" alt="${esc(d.empresa)} \u2014 foto ${i + 1}" loading="lazy"></figure>`).join("")}</div></div></section>` : ""}
 ${nums.length >= 2 ? `<section class="sec"><div class="wrap"><div class="nx-num">${nums.map((n) => n.valor !== void 0 ? contador(n.valor, n.rotulo, "nx-ct") : `<div class="nx-ct"><b>${n.texto}</b><span>${esc(n.rotulo)}</span></div>`).join("")}</div></div></section>` : ""}
-${vozes(d, "nr-vozes")}
+${vozes2(d, "nr-vozes")}
 <section class="nx-cta" id="contato"><div class="wrap"><div class="nx-cta-in rev">
   <div><h2 class="nx-t">Bora <em>conversar?</em></h2><div class="nx-btns">${ctaPrincipal(d, "Chamar no WhatsApp", "nx-btn")}${linkMapa(d) ? `<a class="vidro-bt" href="${linkMapa(d)}" target="_blank" rel="noopener">${ICONES.mapa}Como chegar</a>` : ""}</div></div>
   <div class="nx-info">${contatoLinhas2(d, "nx-lin")}</div>
@@ -5468,7 +6072,7 @@ ${servicos.length ? `<section class="sec" id="solucoes"><div class="wrap"><p cla
   <div class="b2-grade">${servicos.map((s, i) => `<article class="b2-card rev"><span class="ic">${iconeDoServico(i)}</span><h3>${esc(s.titulo)}</h3>${s.descricao ? `<p>${esc(s.descricao)}</p>` : ""}</article>`).join("")}</div></div></section>` : ""}
 ${fotosGal.length >= 3 ? `<section class="sec"><div class="wrap"><h2 class="b2-tit rev">Na pr\xE1tica</h2><div class="b2-mosaico">${fotosGal.slice(0, 6).map((src, i) => `<figure class="rev"><img src="${src}" alt="${esc(d.empresa)} \u2014 foto ${i + 1}" loading="lazy"></figure>`).join("")}</div></div></section>` : ""}
 ${nums.length >= 2 ? `<section><div class="wrap"><div class="b2-num">${nums.map((n) => n.valor !== void 0 ? contador(n.valor, n.rotulo, "b2-ct") : `<div class="b2-ct"><b>${n.texto}</b><span>${esc(n.rotulo)}</span></div>`).join("")}</div></div></section>` : ""}
-${vozes(d, "nr-vozes")}
+${vozes2(d, "nr-vozes")}
 <section class="b2-fim" id="contato"><div class="wrap">
   <div class="rev-l"><h2>${palavras("Vamos tirar o seu projeto do papel?", 0)}</h2><div class="b2-btns" style="justify-content:flex-start">${ctaPrincipal(d, "Falar com um especialista", "bt-cheio")}${linkMapa(d) ? `<a class="vidro-bt" href="${linkMapa(d)}" target="_blank" rel="noopener">${ICONES.mapa}Como chegar</a>` : ""}</div></div>
   <div class="b2-info vidro rev-r">${contatoLinhas2(d, "b2-lin")}</div>
@@ -5546,7 +6150,7 @@ ${servicos.length ? `<section class="sec" id="trilhas"><div class="wrap"><p clas
   <div class="cg-grade">${servicos.map((s, i) => `<article class="cg-trilha rev"><span class="n">${pad23(i + 1)} /</span><h3>${esc(s.titulo)}</h3>${s.descricao ? `<p>${esc(s.descricao)}</p>` : ""}</article>`).join("")}</div></div></section>` : ""}
 ${fotosGal.length >= 3 ? `<section class="sec"><div class="wrap"><div class="cg-gal">${fotosGal.slice(0, 6).map((src, i) => `<figure class="rev"><img src="${src}" alt="${esc(d.empresa)} \u2014 foto ${i + 1}" loading="lazy"></figure>`).join("")}</div></div></section>` : ""}
 ${nums.length >= 2 ? `<section class="sec"><div class="wrap"><div class="cg-num">${nums.map((n) => n.valor !== void 0 ? contador(n.valor, n.rotulo, "cg-ct") : `<div class="cg-ct"><b>${n.texto}</b><span>${esc(n.rotulo)}</span></div>`).join("")}</div></div></section>` : ""}
-${vozes(d, "nr-vozes")}
+${vozes2(d, "nr-vozes")}
 <section class="cg-fim" id="contato"><div class="wrap"><div class="cg-fim-in vidro rev">
   <div><h2>Pronto para <em style="font-style:normal;color:var(--verde)">come\xE7ar?</em></h2><div style="display:flex;flex-wrap:wrap;gap:12px">${ctaPrincipal(d, "Chamar no WhatsApp", "cg-btn")}${linkMapa(d) ? `<a class="vidro-bt" href="${linkMapa(d)}" target="_blank" rel="noopener">${ICONES.mapa}Como chegar</a>` : ""}</div></div>
   <div class="cg-info">${contatoLinhas2(d, "cg-lin")}</div>
@@ -5631,7 +6235,7 @@ ${servicos.length ? `<section class="ag-sec" id="servicos"><div class="wrap"><p 
       const f = fotoDe(d, i + 2);
       return `<article class="ag-card rev"><div class="${classeImagem(f, "fundo")}" style="${fundoImagem(f, i % 3)}"></div><span class="n">${pad24(i + 1)}</span><h3>${esc(s.titulo)}</h3>${s.descricao ? `<p>${esc(s.descricao)}</p>` : ""}</article>`;
     }).join("")}</div></div></section>` : ""}
-<div class="ag-esc">${vozes(d, "nr-vozes")}</div>
+<div class="ag-esc">${vozes2(d, "nr-vozes")}</div>
 <section class="ag-sec ag-esc ag-fim" id="contato"><div class="wrap">
   <div class="rev-l"><p class="ag-rot">Contato</p><h2>${palavras("Vamos conversar sobre o seu projeto?", 0)}</h2><div class="ag-btns">${ctaPrincipal(d, "Chamar no WhatsApp", "bt-cheio")}${linkMapa(d) ? `<a class="vidro-bt" href="${linkMapa(d)}" target="_blank" rel="noopener">${ICONES.mapa}Como chegar</a>` : ""}</div></div>
   <div class="ag-info vidro rev-r" style="padding:34px">${contatoLinhas2(d, "ag-lin")}</div>
@@ -5812,7 +6416,7 @@ ${servicos.length > 4 ? `<section class="sec" id="servicos" style="padding-top:0
 </div>
 ${nums.length >= 2 ? `<div class="pm-esc"><section class="sec"><div class="wrap"><p class="pm-rot rev" style="color:var(--c2)">Em n\xFAmeros</p><div class="pm-stats">${nums.map((n) => n.valor !== void 0 ? contador(n.valor, n.rotulo, "pm-st rev") : `<div class="pm-st rev"><b>${n.texto}</b><span>${esc(n.rotulo)}</span></div>`).join("")}</div></div></section></div>` : ""}
 <div class="pm-folha" style="margin-top:${nums.length >= 2 ? "clamp(8px,1.2vw,16px)" : "0"}">
-${vozes(d, "nr-vozes").replace('<section class="nr-vozes"', '<section class="nr-vozes" style="color:#14161a"')}
+${vozes2(d, "nr-vozes").replace('<section class="nr-vozes"', '<section class="nr-vozes" style="color:#14161a"')}
 <section class="pm-fim" id="contato"><div class="wrap">
   <div class="rev-l"><p class="pm-rot">Contato</p><h2>${palavras("Vamos conversar?", 0)}</h2><div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center">${ctaPrincipal(d, "Chamar no WhatsApp", "pm-cta")}</div></div>
   <div class="pm-info rev-r">${contatoLinhas2(d, "pm-lin")}</div></div></section>
@@ -5917,7 +6521,7 @@ ${itens2.length ? `<section class="fr-orb" id="colecao"><div class="wrap"><p cla
     }).join("")}</div></div>
   <div class="wrap fr-lista">${itens2.map((s) => `<article><h3>${esc(s.titulo)}</h3>${s.descricao ? `<p>${esc(s.descricao)}</p>` : ""}</article>`).join("")}</div></section>` : ""}
 ${nums.length >= 2 ? `<section class="sec"><div class="wrap"><div class="fr-num">${nums.map((x) => x.valor !== void 0 ? contador(x.valor, x.rotulo, "fr-ct") : `<div class="fr-ct"><b>${x.texto}</b><span>${esc(x.rotulo)}</span></div>`).join("")}</div></div></section>` : ""}
-${vozes(d, "nr-vozes")}
+${vozes2(d, "nr-vozes")}
 <section class="fr-vip" id="contato"><div class="wrap"><div class="fr-vip-in vidro rev"><p class="fr-rot">Lista VIP</p><h2>Receba novidades em <em style="color:var(--ouro)">primeira m\xE3o</em></h2><p>Chame no WhatsApp e entre para a lista de quem recebe lan\xE7amentos e condi\xE7\xF5es especiais.</p>
   <div class="fr-btns">${ctaPrincipal(d, "Quero entrar na lista", "fr-ouro")}${linkMapa(d) ? `<a class="vidro-bt" href="${linkMapa(d)}" target="_blank" rel="noopener">${ICONES.mapa}Como chegar</a>` : ""}</div></div></div></section>
 <footer class="fr-perg"><div class="wrap"><div class="fr-perg-in"><div><b>${esc(d.empresa)}</b>${d.slogan ? `<p>${esc(d.slogan)}</p>` : ""}</div><div><h4>Contato</h4>${contatoLinhas2(d, "fr-lin").replace(/<svg[\s\S]*?<\/svg>/g, "")}</div></div>
@@ -5992,7 +6596,7 @@ ${servicos.length ? `<section class="sec" id="servicos" style="padding-top:0"><d
 <section class="ar-seg"><div class="${classeImagem(fotoDe(d, 2) || capa, "par")}" style="${fundoImagem(fotoDe(d, 2) || capa, 1)}"></div><div class="wrap"><h2 class="rev">${esc(d.slogan || `${d.categoria || "Projetos"} com assinatura`)}</h2>${ctaPrincipal(d, "Conversar sobre o projeto", "vidro-bt")}</div></section>
 ${fotosGal.length >= 4 ? `<section class="sec"><div class="wrap"><h2 class="ar-t rev">Em obra e em uso</h2><div class="ar-gal">${fotosGal.slice(0, 4).map((src, i) => `<figure class="rev"><img src="${src}" alt="${esc(d.empresa)} \u2014 projeto ${i + 1}" loading="lazy"></figure>`).join("")}</div></div></section>` : ""}
 ${nums.length >= 2 ? `<section><div class="wrap"><div class="ar-num">${nums.map((x) => x.valor !== void 0 ? contador(x.valor, x.rotulo, "ar-ct") : `<div class="ar-ct"><b>${x.texto}</b><span>${esc(x.rotulo)}</span></div>`).join("")}</div></div></section>` : ""}
-${vozes(d, "nr-vozes")}
+${vozes2(d, "nr-vozes")}
 <section class="sec ar-fim" id="contato"><div class="wrap">
   <div class="rev-l"><p class="ar-rot">Contato</p><h2>${palavras("Vamos desenhar o seu espa\xE7o?", 0)}</h2><div style="display:flex;gap:12px;flex-wrap:wrap">${ctaPrincipal(d, "Chamar no WhatsApp", "bt-cheio")}${linkMapa(d) ? `<a class="vidro-bt" href="${linkMapa(d)}" target="_blank" rel="noopener">${ICONES.mapa}Como chegar</a>` : ""}</div></div>
   <div class="ar-cont vidro rev-r">${contatoLinhas2(d, "ar-lin2")}</div>
@@ -6127,7 +6731,7 @@ ${servicos.length ? `<section class="pp-sec" id="servicos" style="padding-top:0"
   <div class="pp-pilha">${servicos.map((s, i) => `<article class="pp-card" style="--i:${i}"><span class="n">${pad26(i + 1)}</span><div><h3>${esc(s.titulo)}</h3>${s.descricao ? `<p>${esc(s.descricao)}</p>` : ""}</div></article>`).join("")}</div></div></section>` : ""}
 ${fitas.length >= 3 ? `<section class="pp-fita-sec"><div class="wrap"><p class="pp-rot rev">Por dentro</p></div><div class="pp-fita">${fitas.slice(0, 8).map((src, i) => `<figure class="pp-pol"><img src="${src}" alt="${esc(d.empresa)} \u2014 foto ${i + 1}" loading="lazy"></figure>`).join("")}</div></section>` : ""}
 ${nums.length >= 2 ? `<section class="pp-sec" style="padding-block:clamp(40px,6vw,80px)"><div class="wrap"><div class="pp-num">${nums.map((x) => x.valor !== void 0 ? contador(x.valor, x.rotulo, "pp-ct") : `<div class="pp-ct"><b>${x.texto}</b><span>${esc(x.rotulo)}</span></div>`).join("")}</div></div></section>` : ""}
-${vozes(d, "pp-vozes")}
+${vozes2(d, "pp-vozes")}
 <section class="pp-sec" id="contato"><div class="wrap"><div class="pp-ficha rev">
   <div><p class="pp-rot">Contato</p><h2>Vamos <em style="color:var(--c1c)">conversar</em>?</h2><div class="pp-btns">${ctaPrincipal(d, "Chamar no WhatsApp", "pp-tinta")}${linkMapa(d) ? `<a class="pp-link" href="${linkMapa(d)}" target="_blank" rel="noopener">Como chegar${ICONES.seta}</a>` : ""}</div></div>
   <div>${contatoLinhas2(d, "pp-lin")}</div></div></div></section>
@@ -6226,7 +6830,7 @@ ${servicos.length ? `<section class="pl-h" id="servicos" style="--n:${n}"><div c
       return `<article class="pl-card"><div class="${classeImagem(f, "fundo")}" style="${fundoImagem(f, i % 3)}"></div><span class="n">${pad26(i + 1)}</span><h3>${esc(s.titulo)}</h3>${s.descricao ? `<p>${esc(s.descricao)}</p>` : ""}</article>`;
     }).join("")}</div></div></section>` : ""}
 ${nums.length >= 2 ? `<section class="sec" style="padding-top:0"><div class="wrap"><div class="pl-num">${nums.map((x) => x.valor !== void 0 ? contador(x.valor, x.rotulo, "pl-ct") : `<div class="pl-ct"><b>${x.texto}</b><span>${esc(x.rotulo)}</span></div>`).join("")}</div></div></section>` : ""}
-${vozes(d, "nr-vozes")}
+${vozes2(d, "nr-vozes")}
 <section class="sec pl-fim" id="contato"><div class="wrap"><div class="pl-fim-in vidro rev"><h2>${palavras("Vamos conversar?", 0)}</h2><p>Chame agora no WhatsApp e conte o que voc\xEA precisa.</p>
   <div class="pl-btns" style="justify-content:center">${ctaPrincipal(d, "Chamar no WhatsApp", "pl-luz")}${linkMapa(d) ? `<a class="vidro-bt" href="${linkMapa(d)}" target="_blank" rel="noopener">${ICONES.mapa}Como chegar</a>` : ""}</div>
   <div class="pl-cont">${contatoLinhas2(d, "pl-lin")}</div></div></div></section>
@@ -6878,6 +7482,7 @@ ${rodape(d)}`
   )
 };
 var SITE_TEMPLATES = [
+  ...LAYOUTS_DESEJO,
   ...LAYOUTS_CINEMA_1,
   ...LAYOUTS_CINEMA_2,
   ...LAYOUTS_CINEMA_3,
@@ -6990,8 +7595,8 @@ setTimeout(tudo,4000);addEventListener('beforeprint',tudo);
 }catch(e){}})();`;
 var LIMITE_DO_RESPIRO = 72;
 var respiro = (n) => `clamp(44px,13vw,${n}px)`;
-var ritmoDeCelular = (html) => html.replace(/<style\b([^>]*)>([\s\S]*?)<\/style>/gi, (_t, atrib, css) => {
-  const novo = css.replace(/([^{}]+)\{([^{}]*)\}/g, (regra, seletor, decl) => {
+var ritmoDeCelular = (html) => html.replace(/<style\b([^>]*)>([\s\S]*?)<\/style>/gi, (_t, atrib, css2) => {
+  const novo = css2.replace(/([^{}]+)\{([^{}]*)\}/g, (regra, seletor, decl) => {
     if (/(^|[\s,.#>+~])(capa|hero|topo|rp|[a-z]{1,3}-hero|numeros)\b/i.test(seletor) || /@(keyframes|font-face)/i.test(seletor) || /^\s*(from|to|\d+%)/.test(seletor)) return regra;
     const dec = decl.replace(/(^|;)\s*padding(-top|-bottom)?\s*:\s*([^;]+)/gi, (todo, ini, ladoBruto, valor) => {
       const lado = ladoBruto || "";
@@ -7028,85 +7633,6 @@ var acabamento = (html) => {
   out = out.includes("</head>") ? out.replace("</head>", `${estilo}</head>`) : estilo + out;
   out = out.includes("</body>") ? out.replace("</body>", `${script}</body>`) : out + script;
   return out;
-};
-
-// src/templates/sites/variedade.ts
-var hashDe = (texto) => {
-  let h = 0;
-  for (let i = 0; i < texto.length; i++) h = h * 31 + texto.charCodeAt(i) >>> 0;
-  return h;
-};
-var txt = (v, max) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max);
-var paraHsl = (hex2) => {
-  const n = parseInt(hex2.slice(1), 16);
-  const r = (n >> 16 & 255) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255;
-  const max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2;
-  const d = max - min;
-  if (!d) return [0, 0, l];
-  const s = d / (1 - Math.abs(2 * l - 1));
-  const h = max === r ? (g - b) / d % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
-  return [(h * 60 + 360) % 360, s, l];
-};
-var deHsl = (h, s, l) => {
-  const c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs(h / 60 % 2 - 1)), m = l - c / 2;
-  const [r, g, b] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
-  const p = (v) => Math.round((v + m) * 255).toString(16).padStart(2, "0");
-  return `#${p(r)}${p(g)}${p(b)}`;
-};
-var variarCor = (hex2, chave, ousadia = 1) => {
-  if (!/^#[0-9a-f]{6}$/i.test(hex2)) return hex2;
-  const h = hashDe(chave);
-  const [mat, sat, luz] = paraHsl(hex2);
-  const dm = (h % 29 - 14) * ousadia;
-  const ds = ((h >>> 5) % 13 - 6) / 100;
-  const dl = ((h >>> 9) % 9 - 4) / 100;
-  return deHsl((mat + dm + 360) % 360, Math.min(0.92, Math.max(0.12, sat + ds)), Math.min(0.78, Math.max(0.16, luz + dl)));
-};
-var combinar = (lista, chave, minimo, maximo = lista.length) => {
-  if (lista.length <= minimo) return lista;
-  const h = hashDe(chave);
-  const rot = h % lista.length;
-  const qtd = Math.min(lista.length, maximo, minimo + (h >>> 3) % (Math.max(maximo, minimo) - minimo + 1));
-  return [...lista.slice(rot), ...lista.slice(0, rot)].slice(0, qtd);
-};
-var util = (l, ...campos) => (l || []).filter((x) => campos.every((c) => txt(x?.[c], 400)));
-var aplicarCopia = (dados, copia, cidade) => {
-  if (!copia || typeof copia !== "object") return dados;
-  const saida = { ...dados };
-  const slogan2 = limparSlogan(txt(copia.slogan, 140), cidade);
-  if (slogan2) saida.slogan = slogan2;
-  const sobre = txt(copia.sobre, 600);
-  if (sobre) saida.sobre = sobre;
-  const servicos = util(copia.servicos, "titulo", "descricao").slice(0, 6).map((s) => ({ titulo: txt(s.titulo, 60), descricao: txt(s.descricao, 220) }));
-  if (servicos.length >= 3) saida.servicos = servicos;
-  const dif = util(copia.diferenciais_detalhe, "titulo", "texto").slice(0, 4).map((x) => ({ titulo: txt(x.titulo, 50), texto: txt(x.texto, 160) }));
-  if (dif.length >= 3) saida.diferenciais = dif;
-  const passos = util(copia.passos, "titulo", "texto").slice(0, 3).map((x) => ({ titulo: txt(x.titulo, 40), texto: txt(x.texto, 160) }));
-  if (passos.length === 3) saida.passos = passos;
-  const faq = util(copia.faq, "pergunta", "resposta").slice(0, 5).map((x) => ({ pergunta: txt(x.pergunta, 120), resposta: txt(x.resposta, 300) }));
-  if (faq.length >= 3) saida.faq = faq;
-  const cta = txt(copia.cta, 30);
-  if (cta) saida.ctaPrincipal = cta;
-  return saida;
-};
-var individualizar = (dados, lead, temCopia = false) => {
-  const chave = `${dados.empresa}|${dados.cidade || ""}`;
-  const saida = { ...dados };
-  const desc = txt(lead?.google_description, 420) || txt(lead?.identidade?.descricao, 420);
-  if (!temCopia && desc.length >= 60 && /[a-zà-ú]{4,}/i.test(desc) && !/^https?:/i.test(desc)) saida.sobre = desc;
-  const boas = (Array.isArray(lead?.reviews_sample) ? lead.reviews_sample : []).filter((r) => Number(r?.rating) >= 5).map((r) => txt(r?.text, 240));
-  const reais = [];
-  for (const t of [txt(lead?.review_highlight, 240), ...boas]) {
-    if (t.length >= 30 && !reais.some((r) => r.startsWith(t.slice(0, 40)) || t.startsWith(r.slice(0, 40)))) reais.push(t);
-  }
-  if (reais.length && !(dados.depoimentos || []).some((d) => (d.texto || "").trim())) {
-    saida.depoimentos = reais.slice(0, 3).map((texto) => ({ texto, autor: "Cliente, em avalia\xE7\xE3o no Google" }));
-  }
-  if (temCopia) return saida;
-  if ((saida.servicos || []).length > 4) saida.servicos = combinar(saida.servicos || [], `${chave}|serv`, 4, 6);
-  if ((saida.diferenciais || []).length > 3) saida.diferenciais = combinar(saida.diferenciais || [], `${chave}|dif`, 3, 4);
-  if ((saida.faq || []).length > 3) saida.faq = combinar(saida.faq || [], `${chave}|faq`, 3, 5);
-  return saida;
 };
 
 // src/templates/sites/previa.ts
@@ -7154,11 +7680,28 @@ var dadosDoLead = (lead) => {
   };
   return lead ? semearConteudo(base, { cores: true }) : base;
 };
-var MOTOR_VERSAO = "2026-12-28-atalhos-tom-da-pagina";
+var MOTOR_VERSAO = "2026-12-29-fotos-aprovadas";
 var indiceEstavel2 = (texto, n) => {
   let h = 0;
   for (let i = 0; i < texto.length; i++) h = h * 31 + texto.charCodeAt(i) >>> 0;
   return h % Math.max(1, n);
+};
+var COLETIVOS = /^(moveis|imoveis|produtos|materiais|artigos|presentes|doces|bolos|flores|bebidas|eventos|festas|seguros|cursos|pecas|servicos|onibus|tenis|roupas|joias|oculos|sucos|games)$/;
+var noSingular = (ramo) => {
+  const partes = String(ramo || "").trim().split(/\s+/);
+  const limpo = (p) => p.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  if (!partes[0] || COLETIVOS.test(limpo(partes[0]))) return partes.join(" ");
+  if (/^(pet|auto) (shops|centers)$/i.test(partes.join(" "))) return partes.join(" ").replace(/s$/i, "");
+  if (!/s$/i.test(partes[0])) return partes.join(" ");
+  let parou = false;
+  return partes.map((p) => {
+    if (/^(de|do|da|dos|das|e|para|em|com)$/i.test(p)) parou = true;
+    if (parou || p.length <= 3 || !/s$/i.test(p)) return p;
+    for (const [fim2, troca] of [["\xF5es", "\xE3o"], ["\xE3es", "\xE3o"], ["ais", "al"], ["\xE9is", "el"], ["eis", "el"], ["\xF3is", "ol"], ["ns", "m"], ["res", "r"], ["zes", "z"], ["ses", "s"]]) {
+      if (p.toLowerCase().endsWith(fim2)) return p.slice(0, -fim2.length) + troca;
+    }
+    return p.slice(0, -1);
+  }).join(" ");
 };
 var escolherTemplate = (nicho, empresa) => {
   const { modelos } = direcaoDeArte(nicho, empresa);
@@ -7170,7 +7713,7 @@ var montarPrevia = (lead, fotos2 = [], preferido = "", anterior = null) => {
   const ramoBruto = lead?.niche || lead?.role || "";
   const efetivo = ramoEfetivo(ramoBruto, lead?.company || lead?.name || "", lead?.copia_ia?.segmento);
   let dados = dadosDoLead(efetivo !== ramoBruto ? { ...lead, niche: efetivo, role: efetivo } : lead);
-  dados.categoria = String(lead?.copia_ia?.categoria || lead?.copia_ia?.especialidade || "").trim().slice(0, 60) || ramoBruto || dados.categoria;
+  dados.categoria = String(lead?.copia_ia?.categoria || lead?.copia_ia?.especialidade || "").trim().slice(0, 60) || noSingular(ramoBruto) || dados.categoria;
   const copia = lead?.copia_ia && typeof lead.copia_ia === "object" && Object.keys(lead.copia_ia).length ? lead.copia_ia : null;
   dados = copia ? aplicarCopia(dados, copia, lead?.city || "") : dados;
   dados = individualizar(dados, lead, !!copia);
@@ -7180,28 +7723,31 @@ var montarPrevia = (lead, fotos2 = [], preferido = "", anterior = null) => {
   } else {
     dados.corPrimaria = variarCor(dados.corPrimaria, `${dados.empresa}|p`);
   }
-  dados.corDestaque = variarCor(dados.corDestaque, `${dados.empresa}|d`, 0.6);
+  dados.corDestaque = variarCor(dados.corDestaque, `${dados.empresa}|d`, 0.25);
   if (anterior && typeof anterior === "object") {
     const d = dados;
     for (const k of CAMPOS_DO_SITE_ANTERIOR) {
       const novo = d[k];
       const velho = anterior[k];
-      if ((novo === void 0 || novo === null || novo === "") && velho !== void 0 && velho !== null && velho !== "" && !ehArte(velho)) d[k] = velho;
+      if ((novo === void 0 || novo === null || novo === "") && velho !== void 0 && velho !== null && velho !== "" && !ehArte(velho) && !ehFotoDeBanco(velho)) d[k] = velho;
     }
-    if (!(dados.galeria || []).length && Array.isArray(anterior.galeria)) dados.galeria = anterior.galeria.filter((x) => typeof x === "string").slice(0, 4);
+    if (!(dados.galeria || []).length && Array.isArray(anterior.galeria)) dados.galeria = anterior.galeria.filter((x) => typeof x === "string" && !ehFotoDeBanco(x)).slice(0, 4);
     if (!dados.depoimentos?.some((x) => x.texto?.trim()) && Array.isArray(anterior.depoimentos)) dados.depoimentos = anterior.depoimentos;
   }
   const meritoFinal = notaComMerito(dados.nota, dados.avaliacoes);
   dados.nota = meritoFinal ? meritoFinal.nota : null;
   dados.avaliacoes = meritoFinal ? meritoFinal.avaliacoes : null;
   const proprias = (Array.isArray(lead?.identidade?.imagens) ? lead.identidade.imagens : []).map(urlHttps).filter(Boolean).slice(0, 3);
-  const urls = [.../* @__PURE__ */ new Set([...proprias, ...(fotos2 || []).map(urlHttps).filter(Boolean)])];
+  const acervo = [lead?.role, ramoBruto, efetivo, dados.empresa].map((r) => fotosDoAcervo(r, dados.empresa)).find((l) => l.length) || [];
+  const doRamo = acervo.length ? acervo : (fotos2 || []).map(urlHttps).filter(Boolean);
+  const urls = [...new Set(acervo.length ? [acervo[0], ...proprias, ...acervo.slice(1)] : [...proprias, ...doRamo])];
   if (urls.length) {
     dados.capa = dados.capa || urls[0];
     dados.fotoSobre = dados.fotoSobre || urls[1] || urls[0];
-    if (!(dados.galeria || []).length) dados.galeria = urls.slice(2, 6);
+    if (!(dados.galeria || []).length) dados.galeria = urls.slice(2, 8);
   }
-  if (!dados.capa) dados.capa = arteDaCapa(direcaoDeArte(efetivo, dados.empresa).segmento.id, dados.corPrimaria, dados.corDestaque);
+  const ramoDasFotos = [lead?.role, ramoBruto, efetivo, dados.empresa].find((r) => fotosDoAcervo(r, dados.empresa).length) || "";
+  dados.servicos = fotografarServicos(ramoDasFotos, dados.servicos || [], [dados.capa || "", dados.fotoSobre || ""]);
   const ramo = efetivo;
   const atual = preferido ? SITE_TEMPLATES.find((t) => t.nome === preferido || t.id === preferido) : void 0;
   const template = atual && direcaoDeArte(ramo, dados.empresa).modelos.includes(atual.id) ? atual : escolherTemplate(ramo, dados.empresa);

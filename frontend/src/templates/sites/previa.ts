@@ -9,7 +9,8 @@
  * Nada aqui inventa fato: sem número de clientes, prêmio, preço ou garantia (o banco do ramo só traz o que vale
  * para qualquer negócio daquele tipo).
  */
-import { arteDaCapa, ehArte } from './arte';
+import { ehArte } from './arte';
+import { ehFotoDeBanco, fotografarServicos, fotosDoAcervo } from './acervo';
 import type { SiteData, SiteTemplate } from './base';
 import { resumirSemana } from './profissional';
 import { semearConteudo } from './semear';
@@ -74,12 +75,31 @@ export const dadosDoLead = (lead: any): SiteData => {
  * uma prévia quando a versão gravada nela é outra. Sem esta marca, todo site criado pelo Disparo era refeito de novo pelo servidor
  * ao preparar a mensagem (o dobro de tempo e de chamadas de IA).
  */
-export const MOTOR_VERSAO = '2026-12-28-atalhos-tom-da-pagina';
+export const MOTOR_VERSAO = '2026-12-29-fotos-aprovadas';
 
 const indiceEstavel = (texto: string, n: number): number => {
   let h = 0;
   for (let i = 0; i < texto.length; i++) h = (h * 31 + texto.charCodeAt(i)) >>> 0;
   return h % Math.max(1, n);
+};
+
+/** O catálogo é plural ("Barbearias"); no site de UMA empresa o ramo vai no singular ("Barbearia"). Na dúvida, deixa como está. */
+const COLETIVOS = /^(moveis|imoveis|produtos|materiais|artigos|presentes|doces|bolos|flores|bebidas|eventos|festas|seguros|cursos|pecas|servicos|onibus|tenis|roupas|joias|oculos|sucos|games)$/;
+export const noSingular = (ramo: string): string => {
+  const partes = String(ramo || '').trim().split(/\s+/);
+  const limpo = (p: string) => p.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  if (!partes[0] || COLETIVOS.test(limpo(partes[0]))) return partes.join(' ');
+  if (/^(pet|auto) (shops|centers)$/i.test(partes.join(' '))) return partes.join(' ').replace(/s$/i, '');
+  if (!/s$/i.test(partes[0])) return partes.join(' ');
+  let parou = false;
+  return partes.map(p => {
+    if (/^(de|do|da|dos|das|e|para|em|com)$/i.test(p)) parou = true;
+    if (parou || p.length <= 3 || !/s$/i.test(p)) return p;
+    for (const [fim, troca] of [['ões', 'ão'], ['ães', 'ão'], ['ais', 'al'], ['éis', 'el'], ['eis', 'el'], ['óis', 'ol'], ['ns', 'm'], ['res', 'r'], ['zes', 'z'], ['ses', 's']]) {
+      if (p.toLowerCase().endsWith(fim)) return p.slice(0, -fim.length) + troca;
+    }
+    return p.slice(0, -1);
+  }).join(' ');
 };
 
 /** O layout desta empresa: do ramo, variando de uma empresa para outra (duas padarias não saem gêmeas). */
@@ -102,7 +122,7 @@ export const montarPrevia = (lead: any, fotos: string[] = [], preferido = '', an
   const ramoBruto = lead?.niche || lead?.role || '';
   const efetivo = ramoEfetivo(ramoBruto, lead?.company || lead?.name || '', lead?.copia_ia?.segmento);
   let dados = dadosDoLead(efetivo !== ramoBruto ? { ...lead, niche: efetivo, role: efetivo } : lead);
-  dados.categoria = String(lead?.copia_ia?.categoria || lead?.copia_ia?.especialidade || '').trim().slice(0, 60) || ramoBruto || dados.categoria;
+  dados.categoria = String(lead?.copia_ia?.categoria || lead?.copia_ia?.especialidade || '').trim().slice(0, 60) || noSingular(ramoBruto) || dados.categoria;
   // o texto da IA para ESTE negócio (quando o servidor trouxe) vale mais que o do banco do ramo; sem ele, o que o Google diz do lugar
   const copia = lead?.copia_ia && typeof lead.copia_ia === 'object' && Object.keys(lead.copia_ia).length ? lead.copia_ia : null;
   dados = copia ? aplicarCopia(dados, copia, lead?.city || '') : dados;
@@ -115,14 +135,14 @@ export const montarPrevia = (lead: any, fotos: string[] = [], preferido = '', an
   } else {
     dados.corPrimaria = variarCor(dados.corPrimaria, `${dados.empresa}|p`);
   }
-  dados.corDestaque = variarCor(dados.corDestaque, `${dados.empresa}|d`, 0.6);
+  dados.corDestaque = variarCor(dados.corDestaque, `${dados.empresa}|d`, 0.25);
   if (anterior && typeof anterior === 'object') {
     const d = dados as unknown as Record<string, unknown>;
     for (const k of CAMPOS_DO_SITE_ANTERIOR) {
       const novo = d[k]; const velho = (anterior as Record<string, unknown>)[k];
-      if ((novo === undefined || novo === null || novo === '') && velho !== undefined && velho !== null && velho !== '' && !ehArte(velho)) d[k] = velho;
+      if ((novo === undefined || novo === null || novo === '') && velho !== undefined && velho !== null && velho !== '' && !ehArte(velho) && !ehFotoDeBanco(velho)) d[k] = velho;
     }
-    if (!(dados.galeria || []).length && Array.isArray(anterior.galeria)) dados.galeria = anterior.galeria.filter(x => typeof x === 'string').slice(0, 4);
+    if (!(dados.galeria || []).length && Array.isArray(anterior.galeria)) dados.galeria = anterior.galeria.filter(x => typeof x === 'string' && !ehFotoDeBanco(x)).slice(0, 4);
     if (!dados.depoimentos?.some(x => x.texto?.trim()) && Array.isArray(anterior.depoimentos)) dados.depoimentos = anterior.depoimentos;
   }
   // o site anterior pode ter guardado uma nota fraca: a regra do mérito vale também para ele
@@ -131,14 +151,20 @@ export const montarPrevia = (lead: any, fotos: string[] = [], preferido = '', an
   dados.avaliacoes = meritoFinal ? meritoFinal.avaliacoes : null;
   // fotos do próprio negócio (as do site dele) vêm antes das do banco de imagens; o banco completa
   const proprias = (Array.isArray(lead?.identidade?.imagens) ? lead.identidade.imagens : []).map(urlHttps).filter(Boolean).slice(0, 3);
-  const urls = [...new Set([...proprias, ...(fotos || []).map(urlHttps).filter(Boolean)])];
+  // o acervo aprovado do ramo vence a busca: a busca traz o que bate com a palavra, não o que fica bonito
+  const acervo = [lead?.role, ramoBruto, efetivo, dados.empresa].map(r => fotosDoAcervo(r, dados.empresa)).find(l => l.length) || [];
+  const doRamo = acervo.length ? acervo : (fotos || []).map(urlHttps).filter(Boolean);
+  // a capa pede foto grande e bonita: é do acervo; as do próprio negócio (tamanho desconhecido) vêm logo em seguida
+  const urls = [...new Set(acervo.length ? [acervo[0], ...proprias, ...acervo.slice(1)] : [...proprias, ...doRamo])];
   if (urls.length) {
     dados.capa = dados.capa || urls[0];
     dados.fotoSobre = dados.fotoSobre || urls[1] || urls[0];
-    if (!(dados.galeria || []).length) dados.galeria = urls.slice(2, 6);
+    if (!(dados.galeria || []).length) dados.galeria = urls.slice(2, 8);
   }
-  // sem foto nenhuma: a capa ganha o desenho do ramo, em vez de ficar vazia (e sai sozinha quando aparecer foto de verdade)
-  if (!dados.capa) dados.capa = arteDaCapa(direcaoDeArte(efetivo, dados.empresa).segmento.id, dados.corPrimaria, dados.corDestaque);
+  // cada serviço com a foto DELE, quando existe uma certa
+  const ramoDasFotos = [lead?.role, ramoBruto, efetivo, dados.empresa].find(r => fotosDoAcervo(r, dados.empresa).length) || '';
+  dados.servicos = fotografarServicos(ramoDasFotos, dados.servicos || [], [dados.capa || '', dados.fotoSobre || '']);
+  // sem foto nenhuma a capa fica só com o texto, bem composto: desenho atrás do título parecia amador
   const ramo = efetivo;
   // ao atualizar um site que já existe, mantém o modelo dele, desde que ainda combine com o ramo
   const atual = preferido ? SITE_TEMPLATES.find(t => t.nome === preferido || t.id === preferido) : undefined;

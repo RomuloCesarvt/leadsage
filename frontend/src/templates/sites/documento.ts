@@ -95,7 +95,7 @@ export const documentoPremium = (
 <meta name="viewport" content="width=device-width,initial-scale=1">
 ${cabecaSEO(d, d.schema || 'LocalBusiness')}
 ${linkFontes(f)}
-<style>${cssRaiz(d, f)}${cssProfissional()}${cssComum(d)}${extras ? cssExtras(escuro, fundoCombina ? fundo : '') : ''}${css}${opcoes.semRevelacao ? '' : REVELACAO}</style>
+<style>${cssRaiz(d, f)}${cssProfissional()}${cssComum(d)}${extras ? cssExtras(escuro, fundoCombina ? fundo : '') : ''}${css.replace(/&amp;/g, '&')}${opcoes.semRevelacao ? '' : REVELACAO}</style>
 </head>
 <body>
 ${temMain ? '<a class="pular" href="#conteudo">Pular para o conteúdo</a>' : ''}

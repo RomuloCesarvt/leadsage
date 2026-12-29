@@ -19,7 +19,7 @@ const comIdent = montarPrevia({ ...base, identidade: { logo: 'https://exemplo.co
 const d = JSON.parse(comIdent.builder_data);
 ok('usa a logo do próprio negócio', d.logo === 'https://exemplo.com.br/logo.png');
 ok('usa a cor da marca', d.corPrimaria === '#0a7d5a');
-ok('a foto do próprio negócio vem antes do banco de imagens', d.capa === 'https://exemplo.com.br/fachada.jpg');
+ok('a foto do próprio negócio entra em destaque na seção Sobre (a capa é do acervo aprovado)', d.fotoSobre === 'https://exemplo.com.br/fachada.jpg' && /images\.pexels\.com\/photos\//.test(d.capa));
 ok('traz o Instagram achado', d.instagram.includes('sorrisopleno'));
 ok('logo fora de https é recusada', JSON.parse(montarPrevia({ ...base, identidade: { logo: 'javascript:alert(1)' } }, []).builder_data).logo === undefined);
 

@@ -155,10 +155,10 @@ console.log('\n--- casamento de ramo ---');
 const CASOS: [string, string][] = [
   ['Padarias', 'padaria'], ['Pizzarias', 'restaurante'], ['Dentistas', 'odonto'], ['Clínicas Odontológicas', 'odonto'], ['Advogados', 'advocacia'],
   ['Contadores', 'contabilidade'], ['Academias', 'academia'], ['Pet Shops', 'pet'], ['Salões de Beleza', 'estetica'], ['Barbearias', 'barbearia'],
-  ['Clínicas de Estética', 'estetica'], ['Oficinas mecânicas', 'oficina'], ['Imobiliárias', 'imobiliaria'], ['Psicólogos', 'psicologia'],
+  ['Clínicas de Estética', 'clinica-estetica'], ['Oficinas mecânicas', 'oficina'], ['Imobiliárias', 'imobiliaria'], ['Psicólogos', 'psicologia'],
   ['Hotéis', 'turismo'], ['Pousadas', 'turismo'], ['Escolas de idiomas', 'educacao'], ['Eletricistas', 'servicos-residenciais'],
   ['Buffets', 'eventos'], ['Agropecuárias', 'agro'], ['Lojas de roupas', 'loja-moda'], ['Médicos', 'saude-medica'], ['Marcenarias', 'construcao'],
-  ['Fotógrafos', 'eventos'], ['Espaço Spa', 'estetica'],
+  ['Fotógrafos', 'eventos'], ['Espaço Spa', 'clinica-estetica'],
   // achados da varredura de todos os ramos (backend/scripts/auditar_ramos.py): palavra genérica ou radical curto levava o ramo para o conteúdo errado
   ['Relações públicas', 'tecnologia-marketing'], ['Pubs', 'restaurante'], ['Agências de viagens', 'turismo'], ['Hotéis fazenda', 'turismo'],
   ['Cirurgiões plásticos', 'saude-medica'], ['Laboratórios veterinários', 'pet'], ['Creches para pets', 'pet'], ['Corretoras de seguros auto', 'seguros'],

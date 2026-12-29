@@ -113,7 +113,11 @@ export const individualizar = (dados: SiteData, lead: any, temCopia = false): Si
     saida.depoimentos = reais.slice(0, 3).map(texto => ({ texto, autor: 'Cliente, em avaliação no Google' }));
   }
   if (temCopia) return saida;
-  if ((saida.servicos || []).length > 4) saida.servicos = combinar(saida.servicos || [], `${chave}|serv`, 4, 6);
+  if ((saida.servicos || []).length > 4) {
+    // os três primeiros são o carro-chefe do ramo e nunca saem (uma pet shop aparecia sem "Banho e tosa"); só os demais variam
+    const todos = saida.servicos || [];
+    saida.servicos = [...todos.slice(0, 3), ...combinar(todos.slice(3), `${chave}|serv`, 1, 3)];
+  }
   if ((saida.diferenciais || []).length > 3) saida.diferenciais = combinar(saida.diferenciais || [], `${chave}|dif`, 3, 4);
   if ((saida.faq || []).length > 3) saida.faq = combinar(saida.faq || [], `${chave}|faq`, 3, 5);
   return saida;

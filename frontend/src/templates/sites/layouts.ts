@@ -1,3 +1,4 @@
+import { LAYOUTS_DESEJO } from './desejo';
 import { prepararDados } from './profissional';
 import { fonteDoModelo } from './direcao-de-arte';
 import { LAYOUTS_PREMIUM } from './premium';
@@ -652,7 +653,7 @@ ${rodape(d)}`
  * publicados com eles — reabrir para editar precisa encontrar o layout.
  */
 export const SITE_TEMPLATES: SiteTemplate[] = [
-  ...LAYOUTS_CINEMA_1, ...LAYOUTS_CINEMA_2, ...LAYOUTS_CINEMA_3, ...LAYOUTS_CINEMA_4, ...LAYOUTS_CINEMA_5, ...LAYOUTS_CINEMA_6, ...CENAS, ...LAYOUTS_PREMIUM, ...LAYOUTS_PREMIUM_2, vitrine, profissional, servicoLocal, essencial,
+  ...LAYOUTS_DESEJO, ...LAYOUTS_CINEMA_1, ...LAYOUTS_CINEMA_2, ...LAYOUTS_CINEMA_3, ...LAYOUTS_CINEMA_4, ...LAYOUTS_CINEMA_5, ...LAYOUTS_CINEMA_6, ...CENAS, ...LAYOUTS_PREMIUM, ...LAYOUTS_PREMIUM_2, vitrine, profissional, servicoLocal, essencial,
 ].map(t => ({
   ...t,
   // Todo texto marcado e com as edições do usuário aplicadas — na prévia
