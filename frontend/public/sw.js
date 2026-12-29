@@ -16,8 +16,8 @@
  * Um deploy novo troca CACHE e os caches antigos são apagados no activate.
  */
 
-const CACHE = 'leadsage-v1';
-const CASCA = ['/', '/index.html', '/manifest.webmanifest', '/favicon.svg'];
+const CACHE = 'leadsage-v2';
+const CASCA = ['/', '/index.html', '/manifest.webmanifest', '/favicon.svg?v=2'];
 
 self.addEventListener('install', evento => {
   // Assume o controle já no primeiro carregamento, senão o usuário só
