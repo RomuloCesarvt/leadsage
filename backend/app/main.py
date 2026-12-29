@@ -1976,7 +1976,7 @@ async def _com_o_chat_do_whatsapp(uid: str, conversa: Dict[str, Any]) -> Dict[st
         chat_id = ""
         chats, _ = await espelho_whatsapp.ler_chats(uid)
         for c in chats:
-            if pipeline_store.mesmo_telefone(str(c.get("id", "")).split("@")[0], contato):
+            if pipeline_store.mesmo_telefone(str(c.get("telefone") or c.get("id", "")).split("@")[0], contato):
                 chat_id = str(c["id"])
                 break
         digitos = re.sub(r"\D", "", contato)

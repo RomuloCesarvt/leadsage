@@ -587,7 +587,7 @@ test('a concessão leva o endereço do serviço para o LeadSage', async () => {
 
 // ------------------------------------------------------------------ o número existe no WhatsApp?
 
-import { conferirNumero } from './adaptador-baileys.mjs';
+import { conferirNumero, iniciarBaileys } from './adaptador-baileys.mjs';
 import { VERSAO_NUVEM } from './servidor.mjs';
 
 /** O WhatsApp de mentira: `respostas` são as listas devolvidas a cada consulta (função = lança erro). */
@@ -631,4 +631,98 @@ test('número: sem resposta na primeira consulta, a segunda resolve', async () =
 test('versão da nuvem cabe no aviso ao LeadSage e não parece um Conector antigo', () => {
   assert.match(VERSAO_NUVEM, /^\d+\.\d+\.\d+\.\d+$/);
   assert.ok(VERSAO_NUVEM.length <= 20);
+});
+
+// ------------------------------------------------------------------ a conversa inteira: a sua fala e a do cliente, juntas
+
+import { ehIlegivel, ILEGIVEL } from './adaptador-baileys.mjs';
+import { entregarMensagem } from '../conector/leadsage-conector.mjs';
+
+const LID = '128625865191513@lid', FONE = '5511964623668@c.us';
+const fala = (id, texto, minha, quando, extra = {}) => ({ id, texto, minha, quando, tipo: 'text', status: 1, ...extra });
+
+test('conversa partida em duas (telefone e id interno) vira uma só, em ordem e sem repetir', () => {
+  const h = criarHistorico('');
+  h.registrar({ chatId: FONE, mensagem: fala('a', 'Oi, posso te mostrar uma ideia?', true, 100) });
+  h.registrar({ chatId: LID, nome: 'Luiz', mensagem: fala('b', 'Pode sim', false, 200) });
+  assert.equal(h.chats().length, 2, 'era assim que a fala do cliente sumia');
+  assert.equal(h.unir(LID, FONE), true);
+  assert.equal(h.unir(LID, FONE), false, 'juntar de novo não muda nada (nem gasta tráfego)');
+  const [c] = h.chats();
+  assert.equal(h.chats().length, 1);
+  assert.deepEqual([c.id, c.nome, c.telefone, c.naoLidas, c.ultima.texto], [FONE, 'Luiz', '5511964623668', 1, 'Pode sim']);
+  h.registrar({ chatId: LID, mensagem: fala('c', 'Quanto custa?', false, 300) });          // as próximas já entram no lugar certo
+  for (const id of [FONE, LID]) assert.deepEqual(h.mensagens(id).map((m) => m.id), ['a', 'b', 'c']);
+  assert.equal(h.interno(FONE), LID, 'a resposta sai pelo id interno');
+});
+
+test('a junção sobrevive a um reinício, e só as falas mais recentes vão para o banco', async () => {
+  let banco = '';
+  const op = { maxMensagens: 50, maxGravadas: 3, gravar: async (t) => { banco = t; }, ler: async () => banco };
+  const h = criarHistorico('', op);
+  for (let i = 0; i < 10; i++) h.registrar({ chatId: LID, mensagem: fala(`m${i}`, `t${i}`, false, i + 1) });
+  h.unir(LID, FONE);
+  assert.equal(h.mensagens(FONE).length, 10);
+  await h.descarregar();
+  const h2 = criarHistorico('', op); await h2.carregar();
+  assert.deepEqual(h2.mensagens(LID).map((m) => m.id), ['m7', 'm8', 'm9']);
+});
+
+test('mensagem que chegou ilegível é trocada pela legível, na tela e para o robô', async () => {
+  const cifrada = { key: { id: 'x', remoteJid: LID }, messageStubType: 2 };
+  assert.equal(ehIlegivel(cifrada), true);
+  assert.equal(ehIlegivel({ ...cifrada, message: { conversation: 'oi' } }), false);
+  const h = criarHistorico('');
+  h.registrar({ chatId: FONE, mensagem: fala('x', ILEGIVEL, false, 10, { ilegivel: true }) });
+  h.registrar({ chatId: FONE, mensagem: fala('x', 'Tenho interesse', false, 10) });
+  h.registrar({ chatId: FONE, mensagem: fala('x', ILEGIVEL, false, 10, { ilegivel: true }) });
+  assert.deepEqual(h.mensagens(FONE).map((m) => m.texto), ['Tenho interesse']);
+  assert.equal(h.chats()[0].naoLidas, 1);
+  const idos = [], vistos = new Set(), ls = { mensagem: async (p) => { idos.push(p.texto); return { ok: true, dados: {} }; } };
+  const m = { id: 'x', de: '5511964623668', texto: '', tipo: 'unknown', momento: 10 };
+  assert.equal(await entregarMensagem(ls, m, 0, vistos, () => {}, null, { adiar: true }), false);
+  assert.equal(await entregarMensagem(ls, { ...m, texto: 'Tenho interesse' }, 0, vistos, () => {}, null, { adiar: true }), true);
+  assert.deepEqual(idos, ['Tenho interesse']);
+});
+
+test('menus, botões e respostas a eles aparecem com o texto; reação não vira balão vazio', () => {
+  assert.equal(lerConteudo({ buttonsResponseMessage: { selectedDisplayText: 'Falar com vendas' } }).texto, 'Falar com vendas');
+  assert.equal(lerConteudo({ interactiveMessage: { header: { title: 'Olá' }, body: { text: 'Escolha uma opção' } } }).texto, 'Olá\nEscolha uma opção');
+  assert.equal(lerConteudo({ listMessage: { title: 'Menu', description: '1 Agendar' } }).texto, 'Menu\n1 Agendar');
+  const h = criarHistorico('');
+  h.registrar({ chatId: FONE, mensagem: fala('r', lerConteudo({ reactionMessage: { text: '👍' } }).texto, false, 1) });
+  assert.equal(h.mensagens(FONE).length, 0);
+});
+
+test('adaptador: resposta pelo id interno entra na conversa do telefone, chega ao robô e a volta sai pelo id interno', async () => {
+  const { EventEmitter } = await import('node:events');
+  const ev = new EventEmitter(), enviados = [], recebidas = [];
+  let n = 0;
+  const sock = {
+    ev, user: { id: '5511900000000:3@s.whatsapp.net' }, end() {}, sendPresenceUpdate: async () => {},
+    signalRepository: { lidMapping: { getPNForLID: async (l) => (l === '777@lid' ? '5519988887777:0@s.whatsapp.net' : null) } },
+    sendMessage: async (jid, c) => { const id = `E${++n}`; enviados.push([jid, c.text]); setTimeout(() => ev.emit('messages.update', [{ key: { id, remoteJid: jid, fromMe: true }, update: { status: 2 } }]), 5); return { key: { id, remoteJid: jid, fromMe: true }, messageTimestamp: Math.floor(Date.now() / 1000) }; },
+  };
+  const historico = criarHistorico('');
+  historico.registrar({ chatId: '777@lid', mensagem: fala('velha', 'resposta antiga', false, 5) });
+  const wa = await iniciarBaileys({ dir: '.', historico, criarSocket: () => sock, auth: { state: { creds: { registered: true } }, saveCreds() {}, descarregar: async () => {} },
+    aoQr() {}, aoCodigo() {}, aoPronto() {}, aoCair() {}, aoReceber: (m) => recebidas.push(m) });
+  ev.emit('connection.update', { connection: 'open' });
+  await new Promise((r) => setTimeout(r, 20));
+  assert.deepEqual(historico.mensagens('5519988887777@c.us').map((m) => m.id), ['velha'], 'conversa antiga partida é juntada ao conectar');
+  const ts = Math.floor(Date.now() / 1000);
+  await wa.enviarNoChat(FONE, 'Oi! Posso te mostrar?');
+  ev.emit('messages.upsert', { type: 'notify', messages: [{ key: { id: 'R1', remoteJid: LID, remoteJidAlt: '5511964623668@s.whatsapp.net' }, messageStubType: 2, messageTimestamp: ts }] });
+  assert.equal(recebidas.length, 0);
+  ev.emit('messages.upsert', { type: 'notify', messages: [{ key: { id: 'R1', remoteJid: LID, remoteJidAlt: '5511964623668@s.whatsapp.net' }, message: { conversation: 'Pode!' }, messageTimestamp: ts }] });
+  ev.emit('messages.upsert', { type: 'append', messages: [{ key: { id: 'R2', remoteJid: LID }, message: { conversation: 'Chegou no reinício' }, messageTimestamp: ts + 1 }, { key: { id: 'R3', remoteJid: LID }, message: { conversation: 'antiga' }, messageTimestamp: ts - 7200 }] });
+  assert.deepEqual(recebidas.map((m) => m.id), ['R1', 'R2']);
+  assert.equal(recebidas[0].de, '5511964623668');
+  await wa.enviarNoChat(FONE, 'Segue');
+  assert.deepEqual(enviados.map((e) => e[0]), ['5511964623668@s.whatsapp.net', LID]);
+  assert.deepEqual((await wa.mensagens(FONE)).map((m) => m.texto).sort(), ['Chegou no reinício', 'Oi! Posso te mostrar?', 'Pode!', 'Segue', 'antiga'].sort());
+  ev.emit('message-receipt.update', [{ key: { id: 'E2', remoteJid: LID, fromMe: true }, receipt: { readTimestamp: 1 } }]);
+  assert.equal((await wa.mensagens(LID)).find((m) => m.id === 'E2').status, 3, 'tique azul');
+  assert.equal(recebidas[1].de, '5511964623668', 'sem o telefone na mensagem, usa o que já se sabe');
+  await wa.parar();
 });

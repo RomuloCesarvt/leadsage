@@ -169,7 +169,7 @@ export const AgenteChat: React.FC = () => {
 
   return (
     <>
-      {!aberto && !(celular && viewState === 'fila') && (
+      {!aberto && viewState !== 'conversas' && !(celular && viewState === 'fila') && (
         <button type="button" onClick={abrir} aria-label="Abrir o agente" data-testid="agente-botao"
           className="fixed right-2 z-40 w-14 h-14 flex items-center justify-center opacity-70 hover:opacity-100 active:opacity-100 active:scale-95 transition-opacity drop-shadow-[0_2px_6px_rgba(15,23,42,0.35)] bottom-[calc(4.25rem+env(safe-area-inset-bottom))] md:bottom-6 md:right-6">
           <MascoteLS size={52} piscando={false} className={rodando ? 'animate-bounce' : ''} />

@@ -125,8 +125,22 @@ export function lerConteudo(message) {
       return { tipo: ptt ? 'ptt' : tipo, texto: String(m[campo].caption || '') };
     }
   }
-  return { tipo: 'unknown', texto: '' };
+  // menus e botões (atendimento automático de empresas) e as respostas a eles: o texto fica em outros campos
+  const x = m.interactiveMessage, t = m.templateMessage?.hydratedTemplate || m.templateMessage?.hydratedFourRowTemplate, p = m.pollCreationMessage || m.pollCreationMessageV2 || m.pollCreationMessageV3;
+  const outro = m.buttonsResponseMessage?.selectedDisplayText || m.templateButtonReplyMessage?.selectedDisplayText || m.listResponseMessage?.title
+    || m.interactiveResponseMessage?.body?.text || m.buttonsMessage?.contentText
+    || (m.listMessage && [m.listMessage.title, m.listMessage.description].filter(Boolean).join('\n'))
+    || (x && [x.header?.title, x.body?.text, x.footer?.text].filter(Boolean).join('\n')) || t?.hydratedContentText
+    || (p?.name && `[enquete] ${p.name}`) || (m.orderMessage && '[pedido]') || (m.productMessage && '[produto]') || (m.groupInviteMessage && '[convite de grupo]')
+    || (m.eventMessage?.name && `[evento] ${m.eventMessage.name}`) || (m.call && '[ligação]') || '';
+  return outro ? { tipo: 'text', texto: String(outro) } : { tipo: 'unknown', texto: '' };
 }
+
+/** Chegou, mas o aparelho ainda não conseguiu ler (falta a chave): o WhatsApp manda de novo com o mesmo id. */
+export const ILEGIVEL = '[mensagem chegando… se demorar, veja no celular]';
+export const ehIlegivel = (m) => !m?.message && Number(m?.messageStubType) === 2;
+/** Mensagem que chegou enquanto o serviço reiniciava: até 15 minutos ainda é conversa de agora. */
+export const JANELA_DE_REINICIO_S = 15 * 60;
 
 // ------------------------------------------------------------------ áudio
 
@@ -175,7 +189,7 @@ export function telefoneDoRemetente(key) {
 
 // ------------------------------------------------------------------ o adaptador
 
-export async function iniciarBaileys({ dir, parear = '', aoQr, aoCodigo, aoPronto, aoCair, aoReceber, aoMinha = () => {}, historico, aviso = () => {}, auth = null, transcrever = null }) {
+export async function iniciarBaileys({ dir, parear = '', aoQr, aoCodigo, aoPronto, aoCair, aoReceber, aoMinha = () => {}, historico, aviso = () => {}, auth = null, transcrever = null, criarSocket = makeWASocket }) {
   const envios = criarGuardaDeEnvios();
   const authDir = join(dir, 'auth');
   const destinos = new Map(); // telefone -> id da conversa de verdade
@@ -193,16 +207,45 @@ export async function iniciarBaileys({ dir, parear = '', aoQr, aoCodigo, aoPront
     if (chat && sock) await sock.sendPresenceUpdate(st === 'typing' ? 'composing' : 'paused', paraJid(chat)).catch(() => {});
   });
 
+  /** A conversa a que a mensagem pertence, sempre pelo telefone quando ele é conhecido (o WhatsApp alterna entre o telefone e o id interno). */
+  const telefoneDoInterno = new Map(); // id interno -> conversa pelo telefone
+  const ligar = (lid, pn) => {
+    if (!/@lid$/.test(String(lid || '')) || !/@s\.whatsapp\.net$/.test(String(pn || ''))) return;
+    const de = paraChatId(lid), para = paraChatId(pn);
+    telefoneDoInterno.set(de, para);
+    if (telefoneDoInterno.size > 5000) telefoneDoInterno.delete(telefoneDoInterno.keys().next().value);
+    historico.unir?.(de, para);
+  };
+  const conversaDe = (key) => {
+    const jid = String(key?.remoteJid || ''), alt = String(key?.remoteJidAlt || key?.senderPn || '');
+    if (jid.endsWith('@g.us')) return paraChatId(jid);
+    ligar(jid.endsWith('@lid') ? jid : alt, jid.endsWith('@lid') ? alt : jid);
+    const id = paraChatId(jid);
+    return telefoneDoInterno.get(id) || historico.oficial?.(id) || id;
+  };
+  /** O endereço de envio: quem fala pelo id interno recebe por ele. */
+  const jidDeEnvio = (chatId) => paraJid(historico.interno?.(chatId) || chatId);
+  /** Conversas antigas que ficaram partidas em duas: pergunta à biblioteca de qual telefone é cada id interno. */
+  const juntarPartidas = async () => {
+    for (const id of historico.semTelefone?.() || []) {
+      const pn = await sock?.signalRepository?.lidMapping?.getPNForLID?.(id).catch(() => null);
+      if (pn) ligar(id, `${digitos(pn)}@s.whatsapp.net`);
+    }
+  };
+
   const guardar = (m, { novo = false } = {}) => {
     const jid = m.key?.remoteJid || '';
     if (!jid || jid === 'status@broadcast' || jid.endsWith('@newsletter') || jid.endsWith('@broadcast')) return null;
-    const chatId = paraChatId(jid);
+    const chatId = conversaDe(m.key);
     const resumo = resumoBaileys(m);
     if (!resumo.id) return null;
+    if (ehIlegivel(m)) { resumo.texto = ILEGIVEL; resumo.ilegivel = true; }
     historico.registrar({ chatId, grupo: jid.endsWith('@g.us'), nome: m.key.fromMe ? '' : (m.pushName || ''), mensagem: resumo });
+    conversaDe(m.key);   // agora a conversa existe: guarda por qual id interno ela responde
     if (novo && !m.key.fromMe && !jid.endsWith('@g.us')) {
-      const de = telefoneDoRemetente(m.key);
-      destinos.set(de, chatId);
+      const de = /^\d{10,15}@c\.us$/.test(chatId) ? digitos(chatId) : telefoneDoRemetente(m.key);
+      destinos.set(de, paraChatId(jid));
+      if (resumo.ilegivel || !resumo.texto) return null;   // o robô recebe quando ela chegar legível
       return { id: resumo.id, de, nome: m.pushName || '', texto: lerConteudo(m.message).texto, tipo: resumo.tipo, grupo: false, minha: false, momento: resumo.quando, chatId };
     }
     return null;
@@ -213,13 +256,18 @@ export async function iniciarBaileys({ dir, parear = '', aoQr, aoCodigo, aoPront
     // `auth`: sessão guardada no banco (servidor sem disco). Sem ele, usa a pasta.
     const { state, saveCreds } = auth ? { state: auth.state, saveCreds: auth.saveCreds } : await B.useMultiFileAuthState(authDir);
     const { version } = await B.fetchLatestBaileysVersion().catch(() => ({}));
-    const s = makeWASocket({
+    const s = criarSocket({
       ...(version ? { version } : {}),
       auth: state,
       logger: pino({ level: 'silent' }),
       browser: B.Browsers.macOS('Chrome'),
       syncFullHistory: true, // ao conectar, o WhatsApp manda o histórico das conversas (só acontece no primeiro pareamento)
       markOnlineOnConnect: false,
+      // o aparelho do cliente pode pedir de novo uma mensagem que não conseguiu abrir ("Aguardando mensagem")
+      getMessage: async (key) => {
+        const m = historico.mensagens?.(paraChatId(key?.remoteJid), 400)?.find((x) => x.id === key?.id);
+        return m && m.tipo === 'text' && m.texto ? { conversation: m.texto } : undefined;
+      },
     });
     sock = s;
     s.ev.on('creds.update', saveCreds);
@@ -227,11 +275,15 @@ export async function iniciarBaileys({ dir, parear = '', aoQr, aoCodigo, aoPront
     const conversa = (c) => {
       const jid = c?.id || '';
       if (!jid || jid === 'status@broadcast' || jid.endsWith('@newsletter') || jid.endsWith('@broadcast')) return;
+      if (c.pnJid) ligar(jid, c.pnJid);
+      if (c.lidJid) ligar(c.lidJid, jid);
       const ts = Number(c.conversationTimestamp?.low ?? c.conversationTimestamp) || 0;
       historico.registrarChat?.({ chatId: paraChatId(jid), nome: c.name || c.displayName || '', grupo: jid.endsWith('@g.us'), quando: ts, naoLidas: Number(c.unreadCount) || 0 });
     };
     const contato = (c) => {
       const jid = c?.id || '';
+      if (c?.phoneNumber) ligar(jid, c.phoneNumber);
+      if (c?.lid) ligar(c.lid, jid);
       if (!jid || !/@(s\.whatsapp\.net|lid)$/.test(jid) || !(c.name || c.notify || c.verifiedName)) return;
       const chatId = paraChatId(jid);
       // só dá nome a conversa que já existe (não cria uma conversa para cada contato da agenda)
@@ -241,6 +293,7 @@ export async function iniciarBaileys({ dir, parear = '', aoQr, aoCodigo, aoPront
       for (const c of chats || []) { try { conversa(c); } catch { /* um item estranho não derruba o resto */ } }
       for (const c of contacts || []) { try { contato(c); } catch { /* idem */ } }
       for (const m of messages || []) { try { guardar(m); } catch { /* uma mensagem estranha não derruba o resto */ } }
+      juntarPartidas().catch(() => {});
       aviso(`Histórico do WhatsApp recebido: ${(chats || []).length} conversas, ${(messages || []).length} mensagens (guardadas agora: ${historico.total?.() ?? '?'}).`);
     });
     s.ev.on('chats.upsert', (lista) => { for (const c of lista || []) { try { conversa(c); } catch { /* idem */ } } });
@@ -248,8 +301,19 @@ export async function iniciarBaileys({ dir, parear = '', aoQr, aoCodigo, aoPront
     s.ev.on('contacts.upsert', (lista) => { for (const c of lista || []) { try { contato(c); } catch { /* idem */ } } });
     s.ev.on('contacts.update', (lista) => { for (const c of lista || []) { try { contato(c); } catch { /* idem */ } } });
     // confirmações do WhatsApp para o que enviamos (servidor recebeu, entregue, lida)
-    s.ev.on('messages.update', (lista) => { for (const u of lista || []) entregas.registrar(u?.key?.id, u?.update?.status); });
-    s.ev.on('message-receipt.update', (lista) => { for (const u of lista || []) if (u?.key?.fromMe) entregas.registrar(u.key.id, u.receipt?.readTimestamp ? 4 : 3); });
+    const tique = (key, status) => { entregas.registrar(key?.id, status); if (STATUS[status]) historico.atualizarStatus?.(paraChatId(key?.remoteJid), key?.id, STATUS[status]); };
+    s.ev.on('messages.update', (lista) => {
+      for (const u of lista || []) {
+        try {
+          tique(u?.key, u?.update?.status);
+          // editada ou apagada: a tela mostra o mesmo que o WhatsApp
+          const texto = u?.update?.message ? lerConteudo(u.update.message).texto : (u?.update && 'message' in u.update && u.update.message === null ? '[mensagem apagada]' : '');
+          if (texto) historico.atualizarTexto?.(paraChatId(u.key?.remoteJid), u.key?.id, texto);
+        } catch { /* uma atualização estranha não derruba o resto */ }
+      }
+    });
+    s.ev.on('message-receipt.update', (lista) => { for (const u of lista || []) if (u?.key?.fromMe) tique(u.key, u.receipt?.readTimestamp ? 4 : 3); });
+    s.ev.on('lid-mapping.update', (x) => { for (const u of Array.isArray(x) ? x : [x]) { try { ligar(u?.lid, u?.pn); } catch { /* idem */ } } });
     /** Baixa o áudio, pede a transcrição e só então entrega a mensagem ao robô (com o texto falado). Sem transcrição, entrega como antes ("[áudio]"). */
     const transcreverEEntregar = async (m, nova, info) => {
       try {
@@ -280,7 +344,7 @@ export async function iniciarBaileys({ dir, parear = '', aoQr, aoCodigo, aoPront
             // reação, mensagem apagada, aviso do sistema: sem texto nem mídia não é uma pessoa escrevendo
             if (resumoM.id && resumoM.texto) setTimeout(() => { Promise.resolve(aoMinha({ id: resumoM.id, para, texto: resumoM.texto, momento: resumoM.quando, grupo: false, guarda: envios })).catch(() => {}); }, 1500);
           }
-          const nova = guardar(m, { novo: type === 'notify' });
+          const nova = guardar(m, { novo: type === 'notify' || (type === 'append' && !m.key?.fromMe && resumoBaileys(m).quando > Date.now() / 1000 - JANELA_DE_REINICIO_S) });
           if (!nova) continue;
           const info = transcrever && (nova.tipo === 'ptt' || nova.tipo === 'audio') ? infoDoAudio(m.message) : null;
           if (info && podeTranscrever(info)) { transcreverEEntregar(m, nova, info).catch((e) => aviso('Aviso no áudio:', e.message)); continue; }
@@ -309,6 +373,7 @@ export async function iniciarBaileys({ dir, parear = '', aoQr, aoCodigo, aoPront
       if (u.connection === 'open') {
         pronto = true; tentativas = 0; abertoEm = Date.now();
         aoPronto(digitos(s.user?.id));
+        juntarPartidas().catch(() => {});
       }
       if (u.connection === 'close') {
         pronto = false;
@@ -364,7 +429,7 @@ export async function iniciarBaileys({ dir, parear = '', aoQr, aoCodigo, aoPront
       try {
         if (!sock || !pronto) return { ok: false, erro: 'O WhatsApp não está conectado agora.' };
         let jid;
-        if (chatId) jid = paraJid(chatId);
+        if (chatId) jid = jidDeEnvio(chatId);
         else if (destinos.get(telefone)) jid = paraJid(destinos.get(telefone));
         else if (String(telefone).length >= 14) jid = `${telefone}@lid`;
         else {
@@ -402,7 +467,7 @@ export async function iniciarBaileys({ dir, parear = '', aoQr, aoCodigo, aoPront
     async enviarNoChat(chatId, texto) {
       if (!sock || !pronto) throw new Error('O WhatsApp não está conectado agora.');
       envios.registrar(texto);
-      const enviada = await sock.sendMessage(paraJid(chatId), { text: texto });
+      const enviada = await sock.sendMessage(jidDeEnvio(chatId), { text: texto });
       if (!enviada?.key?.id) throw new Error('o WhatsApp não devolveu o envio');
       const confirmacao = await entregas.aguardar(enviada.key.id, 25000);
       if (confirmacao === 0) throw new Error('o WhatsApp recusou a mensagem (o número pode estar restrito)');

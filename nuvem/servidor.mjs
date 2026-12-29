@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 import {
   VERSAO, clienteLeadsage, criarAgrupador, criarHistorico, enviarPendentes, entregarMensagem, entregarMinha, tentarDeNovo, tratarChat,
 } from '../conector/leadsage-conector.mjs';
-import { iniciarBaileys } from './adaptador-baileys.mjs';
+import { iniciarBaileys, JANELA_DE_REINICIO_S } from './adaptador-baileys.mjs';
 import { authRemoto, guardaRemota, ESPERA_HISTORICO_MS } from './auth-remoto.mjs';
 
 const dormir = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -147,8 +147,10 @@ export class Sessao {
       aoReceber: async (m) => {
         if (!this.pronto) return;
         try { m.contexto = await this.wa?.mensagens?.(m.chatId, 14); } catch { /* sem contexto: segue como antes */ }
-        const guardada = await entregarMensagem(this.ls, m, this.inicioS, this.vistos, this.aviso, null, { adiar: true });
-        if (guardada) this.agrupador.registrar(m.de);
+        const guardada = await entregarMensagem(this.ls, m, this.inicioS - JANELA_DE_REINICIO_S, this.vistos, this.aviso, null, { adiar: true });
+        // chegou durante um reinício e você já respondeu pelo celular: só guarda, o robô não fala por cima
+        const jaRespondida = (m.contexto || []).some((x) => x.minha && Number(x.quando) > Number(m.momento));
+        if (guardada && !jaRespondida) this.agrupador.registrar(m.de);
       },
     });
   }
@@ -213,7 +215,7 @@ export class Sessao {
     mkdirSync(this.dir, { recursive: true });
     // sem disco (hospedagem gratuita), as conversas ficam no banco do LeadSage, cifradas: sobrevivem a reinícios
     this.historico = this.authFabrica && this.segredo
-      ? criarHistorico('', { maxMensagens: 25, maxChats: 120, esperaMs: ESPERA_HISTORICO_MS, ...guardaRemota({ site: this.site, segredo: this.segredo, uid: this.uid, aviso: this.aviso }) })
+      ? criarHistorico('', { maxMensagens: 120, maxGravadas: 25, maxChats: 120, esperaMs: ESPERA_HISTORICO_MS, ...guardaRemota({ site: this.site, segredo: this.segredo, uid: this.uid, aviso: this.aviso }) })
       : criarHistorico(join(this.dir, 'historico.json'));
     await this.historico.carregar();
     this.inicioS = Math.floor(Date.now() / 1000);

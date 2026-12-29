@@ -1,7 +1,7 @@
 /**
  * Pedaços de tela que as conversas dividem: ícone e nome do canal, hora e o balão de mensagem.
  */
-import React from 'react';
+import React, { useLayoutEffect, useRef } from 'react';
 import { Bot, Mail, UserRound } from 'lucide-react';
 import { WhatsAppIcon, InstagramIcon, FacebookIcon, TelegramIcon, LinkedInIcon } from './BrandIcons';
 import type { RoboCanal, RoboMensagem } from '../types';
@@ -35,8 +35,27 @@ export const quando = (iso?: string) => {
     : d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
 };
 
+/** Campo de resposta que cresce com o texto, como no WhatsApp. Enter envia; Shift+Enter pula linha (no celular, Enter pula linha). */
+export const CampoDeResposta: React.FC<{ valor: string; mudar: (t: string) => void; enviar: () => void; dica: string; desligado?: boolean }> = ({ valor, mudar, enviar, dica, desligado }) => {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight + 2, 200)}px`;
+  }, [valor]);
+  return (
+    <textarea ref={ref} value={valor} onChange={e => mudar(e.target.value)} rows={1} disabled={desligado} aria-label="Mensagem" placeholder={dica}
+      onKeyDown={e => {
+        if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing || window.matchMedia?.('(pointer: coarse)').matches) return;
+        e.preventDefault(); enviar();
+      }}
+      className="flex-1 min-w-0 min-h-12 max-h-[200px] px-4 py-3 bg-white border border-slate-200 rounded-3xl text-base leading-snug text-slate-800 placeholder:text-slate-500 focus:outline-none focus:border-emerald-500 resize-none disabled:bg-slate-100" />
+  );
+};
+
 /** Transforma os endereços (https://...) do texto em links tocáveis; o resto continua texto. */
-const comLinks = (texto: string, claro: boolean): React.ReactNode[] =>
+export const comLinks = (texto: string, claro: boolean): React.ReactNode[] =>
   String(texto || '').split(/(https?:\/\/[^\s]+)/g).map((parte, i) =>
     /^https?:\/\//.test(parte)
       ? <a key={i} href={parte.replace(/[.,;:!?)]+$/, '')} target="_blank" rel="noreferrer" className={`underline underline-offset-2 ${claro ? 'text-white' : 'text-blue-700'}`}>{parte}</a>

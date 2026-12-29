@@ -74,7 +74,10 @@ const MainApp: React.FC = () => {
         <Header toggleSidebar={() => setIsSidebarOpen(!isSidebarOpen)} />
 
         {/* View Switcher */}
-        <main key={ehEmpresa(user) ? 'empresa' : 'agencia'} className="flex-1 w-full max-w-7xl mx-auto flex flex-col p-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:p-6 transition-all duration-300">
+        <main key={ehEmpresa(user) ? 'empresa' : 'agencia'} className={viewState === 'conversas'
+          // a conversa ocupa a tela toda, como no WhatsApp: sem margens e sem a página rolando por trás
+          ? 'w-full flex flex-col overflow-hidden h-[calc(100dvh-3.5rem-3.6rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] md:h-[calc(100dvh-4rem)]'
+          : 'flex-1 w-full max-w-7xl mx-auto flex flex-col p-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:p-6 transition-all duration-300'}>
           
           {/* Principal */}
           {viewState === 'dashboard' && <DashboardScreen />}

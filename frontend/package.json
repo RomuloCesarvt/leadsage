@@ -15,7 +15,7 @@
     "test:geo": "npx tsx src/lib/geo.test.ts",
     "test:sondagem": "npx tsx src/lib/sondagem.test.ts",
     "test:equipe": "npx tsx src/lib/equipe.test.ts && npx tsx src/lib/equipeAcoes.test.ts && npx tsx src/lib/retrospectiva.test.ts && npx tsx src/lib/instalar.test.ts && npx tsx src/lib/logos.test.ts && npm run test:avisos",
-    "test:avisos": "npx esbuild src/lib/avisosNoCelular.test.ts --bundle --platform=node --format=esm --define:import.meta.env={} --outfile=node_modules/.cache/avisos.test.mjs --log-level=error --banner:js=\"import{createRequire}from'module';const require=createRequire(import.meta.url);\" && node node_modules/.cache/avisos.test.mjs",
+    "test:avisos": "npx tsx src/lib/conversaCompleta.test.ts && npx esbuild src/lib/avisosNoCelular.test.ts --bundle --platform=node --format=esm --define:import.meta.env={} --outfile=node_modules/.cache/avisos.test.mjs --log-level=error --banner:js=\"import{createRequire}from'module';const require=createRequire(import.meta.url);\" && node node_modules/.cache/avisos.test.mjs",
     "icones": "python scripts/gerar-icones.py",
     "test:imagem": "npx tsx src/lib/imagem.test.ts",
     "test:textos": "npx tsx src/templates/sites/textos.test.ts",

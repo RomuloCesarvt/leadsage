@@ -12,7 +12,7 @@ import {
 import { api } from '../services/api';
 import { sondar } from '../lib/sondagem';
 import { foneBonito } from '../lib/leadsSalvos';
-import { Balao, ICONE_CANAL, NOME_CANAL, quando } from './conversaUi';
+import { Balao, CampoDeResposta, ICONE_CANAL, NOME_CANAL, quando } from './conversaUi';
 import type { RoboCanal, RoboConversa, RoboConversaResumo } from '../types';
 
 const CANAIS: RoboCanal[] = ['whatsapp', 'instagram', 'messenger', 'telegram', 'email', 'linkedin'];
@@ -38,10 +38,6 @@ const casa = (c: RoboConversaResumo, s: Situacao) => {
   if (s === 'sairam') return c.optout;
   return true;
 };
-
-const campo =
-  'w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-800 ' +
-  'placeholder:text-slate-400 focus:outline-none focus:border-blue-500 focus:bg-white transition-colors';
 
 export const CaixaDeEntrada: React.FC<{ onBloqueio: (m: string) => void; irConfigurar: () => void }> = ({
   onBloqueio, irConfigurar,
@@ -156,7 +152,7 @@ export const CaixaDeEntrada: React.FC<{ onBloqueio: (m: string) => void; irConfi
 
   if (!lista.length) {
     return (
-      <div className="bg-white border border-slate-200 rounded-2xl p-10 shadow-sm text-center">
+      <div className="flex-1 overflow-y-auto p-10 text-center">
         <MessageCircle className="w-10 h-10 text-slate-300 mx-auto mb-3" />
         <h3 className="font-bold text-slate-800 mb-1">Nenhuma conversa ainda</h3>
         <p className="text-slate-500 text-sm max-w-md mx-auto mb-5">
@@ -174,9 +170,9 @@ export const CaixaDeEntrada: React.FC<{ onBloqueio: (m: string) => void; irConfi
   const chips: (RoboCanal | 'todos')[] = ['todos', ...CANAIS.filter(c => SEMPRE.includes(c) || contagem[c])];
 
   return (
-    <div className={`bg-white border border-slate-200 shadow-sm overflow-hidden flex ${aberta ? 'fixed inset-0 z-[60] rounded-none pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]' : 'h-[calc(100dvh-230px)] min-h-[460px] rounded-2xl'} md:static md:z-auto md:h-[calc(100dvh-230px)] md:min-h-[460px] md:max-h-[920px] md:rounded-2xl md:pt-0 md:pb-0`}>
+    <div className={`bg-white overflow-hidden flex ${aberta ? 'fixed inset-0 z-[60] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]' : 'flex-1 min-h-0'} md:static md:z-auto md:flex-1 md:min-h-0 md:pt-0 md:pb-0`}>
       {/* lista com filtros */}
-      <div className={`w-full md:w-96 border-r border-slate-100 flex-col min-h-0 ${aberta ? 'hidden md:flex' : 'flex'}`}>
+      <div className={`w-full md:w-80 lg:w-96 shrink-0 border-r border-slate-200 flex-col min-h-0 ${aberta ? 'hidden md:flex' : 'flex'}`}>
         <div className="px-3 pt-3 pb-2 border-b border-slate-100 space-y-2.5">
           <div className="flex items-center gap-2">
             <div className="relative flex-1">
@@ -350,21 +346,12 @@ export const CaixaDeEntrada: React.FC<{ onBloqueio: (m: string) => void; irConfi
                   </button>
                 )}
                 <div className="flex gap-2">
-                  <textarea
-                    value={texto}
-                    onChange={e => setTexto(e.target.value)}
-                    onKeyDown={e => {
-                      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); responder(); }
-                    }}
-                    rows={1}
-                    disabled={aberta.optout}
-                    placeholder={aberta.optout ? 'Esta pessoa pediu para não receber mais mensagens' : 'Responder (pausa o robô aqui)'}
-                    className={`${campo} resize-none min-h-12 md:min-h-0 text-base md:text-sm`}
-                  />
+                  <CampoDeResposta valor={texto} mudar={setTexto} enviar={responder} desligado={aberta.optout}
+                    dica={aberta.optout ? 'Esta pessoa pediu para não receber mais mensagens' : 'Responder (pausa o robô aqui)'} />
                   <button
                     onClick={responder}
                     disabled={enviando || !texto.trim() || aberta.optout}
-                    className="w-12 min-h-12 md:min-h-0 md:w-auto md:px-4 shrink-0 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:bg-blue-300 text-white flex items-center justify-center"
+                    className="w-12 h-12 self-end shrink-0 rounded-full bg-blue-600 hover:bg-blue-700 disabled:bg-blue-300 text-white flex items-center justify-center"
                     title="Enviar" aria-label="Enviar"
                   >
                     <Send className="w-4 h-4" />

@@ -12,9 +12,11 @@ import { Bot, Check, CheckCheck, ChevronLeft, Clock, Power, RefreshCw, Search, S
 import { api } from '../services/api';
 import { useApp } from '../context/AppContext';
 import { ehEmpresa } from '../lib/modoDaConta';
-import { conectorLocal, versaoAntiga, type ChatWhats, type EstadoConector, type FonteLista, type MensagemWhats } from '../lib/conectorLocal';
+import { conectorLocal, versaoAntiga, type ChatWhats, type EstadoConector, type FonteLista } from '../lib/conectorLocal';
 import { whats } from '../lib/whats';
 import { sondar } from '../lib/sondagem';
+import { aindaEsperando, iguais, chaveDoTelefone, juntarFalas, type Fala } from '../lib/conversaCompleta';
+import { CampoDeResposta, comLinks } from './conversaUi';
 import { WhatsAppIcon } from './BrandIcons';
 import type { RoboConversaResumo } from '../types';
 
@@ -36,8 +38,6 @@ const Avatar: React.FC<{ nome: string; className: string }> = ({ nome, className
     </div>
   );
 };
-
-const ultimos10 = (t: string) => (t || '').replace(/\D/g, '').slice(-10);
 
 const hora = (s: number) => (s ? new Date(s * 1000).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '');
 
@@ -81,9 +81,13 @@ export const ChatWhatsApp: React.FC<{ irConectar: () => void }> = ({ irConectar 
   const [roboLigado, setRoboLigado] = useState<boolean | null>(null);
   const [ligando, setLigando] = useState(false);
   const [aberto, setAberto] = useState<ChatWhats | null>(null);
-  const [mensagens, setMensagens] = useState<MensagemWhats[]>([]);
-  const [texto, setTexto] = useState('');
-  const [enviando, setEnviando] = useState(false);
+  const [mensagens, setMensagens] = useState<Fala[]>([]);
+  const [lendo, setLendo] = useState(false);                                    // primeira leitura da conversa aberta
+  const [rascunhos, setRascunhos] = useState<Record<string, string>>({});       // cada conversa guarda o que você começou a escrever
+  const [pendentes, setPendentes] = useState<Record<string, Fala[]>>({});
+  const jaLidas = useRef(new Map<string, Fala[]>());                            // reabrir uma conversa mostra na hora o que já tinha
+  const guardadas = useRef(new Map<string, { marca: string; mensagens: any[] }>());
+  const abertoId = useRef('');
   const [aviso, setAviso] = useState('');
   const [erro, setErro] = useState('');
   const [busca, setBusca] = useState('');
@@ -139,36 +143,61 @@ export const ChatWhatsApp: React.FC<{ irConectar: () => void }> = ({ irConectar 
     return () => { a(); b(); };
   }, [carregarChats, carregarRobo]);
 
-  const carregarMensagens = useCallback(async (id: string, max: number) => {
+  /** O que o LeadSage guardou desta pessoa. Só pede de novo quando a conversa mudou. */
+  const lerGuardadas = useCallback(async (chat: ChatWhats): Promise<any[] | null> => {
+    const r = roboRef.current.find(c => c.canal === 'whatsapp' && chaveDoTelefone(c.contato) === chaveDoTelefone(chat.telefone || chat.id));
+    if (!r) return null;
+    const antes = guardadas.current.get(r.id), marca = `${r.atualizado}|${r.total}`;
+    if (antes?.marca === marca) return antes.mensagens;
     try {
-      const m = await whats.mensagens(id, max, remoto).catch(() => null);
-      if (m && m.length) { setMensagens(m); return; }
-      // o WhatsApp ainda não entregou esta conversa: mostra o que o LeadSage guardou dela
-      const r = roboRef.current.find(c => c.canal === 'whatsapp' && ultimos10(c.contato) === ultimos10(id));
-      if (r) {
-        const conv = await api.roboConversa(r.id);
-        setMensagens(conv.mensagens.map((x, i) => ({
-          id: `r${i}`, texto: x.texto, minha: x.de !== 'contato', tipo: 'chat', midia: false, status: 2,
-          quando: Math.floor((Date.parse(x.em || '') || 0) / 1000),
-        })));
-      } else if (m) setMensagens(m);
-    } catch (e: any) { setErro(e?.message || 'Não foi possível carregar a conversa.'); }
-  }, [remoto]);
+      const mensagensGuardadas = (await api.roboConversa(r.id)).mensagens;
+      guardadas.current.set(r.id, { marca, mensagens: mensagensGuardadas });
+      return mensagensGuardadas;
+    } catch { return antes?.mensagens || null; }
+  }, []);
+
+  const carregarMensagens = useCallback(async (chat: ChatWhats, max: number) => {
+    const mostrar = (l: Fala[]) => {
+      jaLidas.current.set(chat.id, l);
+      if (abertoId.current !== chat.id) return;                                 // a pessoa já abriu outra conversa
+      setMensagens(l);
+      setPendentes(p => (p[chat.id]?.length ? { ...p, [chat.id]: aindaEsperando(p[chat.id], l) } : p));
+    };
+    let falha = '';
+    // as duas fontes juntas: o WhatsApp e o que o LeadSage guardou. Quem chegar primeiro já aparece.
+    const doWhats = whats.mensagens(chat.id, max, remoto).catch((e: any) => { falha = e?.message || 'sem resposta'; return null; });
+    const doLeadSage = lerGuardadas(chat);
+    if (!jaLidas.current.has(chat.id)) void doLeadSage.then(g => { if (g?.length && !jaLidas.current.has(chat.id)) mostrar(juntarFalas([], g)); });
+    const [m, g] = await Promise.all([doWhats, doLeadSage]);
+    if (abertoId.current === chat.id) setLendo(false);
+    if (m === null && g === null) {
+      if (abertoId.current === chat.id && falha && !jaLidas.current.get(chat.id)?.length) setErro(`Não consegui ler esta conversa agora (${falha}). Tentando de novo…`);
+      return;
+    }
+    const nova = juntarFalas(m || [], g || []);
+    // o WhatsApp não respondeu desta vez: não troca o que já está na tela por menos mensagens
+    if (m === null && (jaLidas.current.get(chat.id)?.length || 0) > nova.length) return;
+    if (abertoId.current === chat.id) setErro(e => (e.startsWith('Não consegui ler') ? '' : e));
+    mostrar(nova);
+  }, [remoto, lerGuardadas]);
 
   useEffect(() => {
+    abertoId.current = aberto?.id || '';
     if (!aberto) return;
-    setMensagens([]);
+    const ja = jaLidas.current.get(aberto.id) || [];
+    setMensagens(ja);
+    setLendo(!ja.length);
     setErro('');
     setAviso('');
     setLimite(60);
-    void carregarMensagens(aberto.id, 60);
+    void carregarMensagens(aberto, 60);
     whats.lida(aberto.id, remoto).then(carregarChats).catch(() => {});
   }, [aberto?.id, carregarMensagens, carregarChats]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // atualiza a conversa aberta; o mesmo limite vale para as mensagens antigas já carregadas
   useEffect(() => {
     if (!aberto) return;
-    return sondar(() => { void carregarMensagens(aberto.id, limite); }, remoto ? 4000 : 3000);
+    return sondar(() => { void carregarMensagens(aberto, limite); }, remoto ? 4000 : 3000);
   }, [aberto?.id, limite, carregarMensagens, remoto]);
 
   // Rola SÓ a lista de mensagens (nunca a página): ao abrir, vai para o fim; com mensagem nova,
@@ -197,29 +226,29 @@ export const ChatWhatsApp: React.FC<{ irConectar: () => void }> = ({ irConectar 
     alturaAntes.current = painel.current?.scrollHeight || 0;
     const novo = limite + 60;
     setLimite(novo);
-    await carregarMensagens(aberto.id, novo);
+    await carregarMensagens(aberto, novo);
     setCarregandoMais(false);
   };
 
   // a conversa do robô que corresponde a um chat (pelo telefone)
   const doRobo = useMemo(() => {
     const mapa = new Map<string, RoboConversaResumo>();
-    robo.filter(c => c.canal === 'whatsapp' && c.origem !== 'envio').forEach(c => mapa.set(ultimos10(c.contato), c));
+    robo.filter(c => c.canal === 'whatsapp' && c.origem !== 'envio').forEach(c => mapa.set(chaveDoTelefone(c.contato), c));
     return mapa;
   }, [robo]);
-  const conversaDoRobo = (c: ChatWhats | null) => (c && c.telefone ? doRobo.get(ultimos10(c.telefone)) : undefined);
+  const conversaDoRobo = (c: ChatWhats | null) => (c && !c.grupo ? doRobo.get(chaveDoTelefone(c.telefone || c.id)) : undefined);
 
   // as conversas do robô também aparecem aqui (as mesmas de "Todos os canais"): se o WhatsApp ainda não entregou
   // uma conversa, ela já está na lista, com o que o LeadSage guardou dela
   const chatsComRobo = useMemo<ChatWhats[]>(() => {
     const base = chats || [];
-    const tem = new Set(base.map(c => ultimos10(c.telefone)));
+    const tem = new Set(base.filter(c => !c.grupo).map(c => chaveDoTelefone(c.telefone || c.id)));
     const extras: ChatWhats[] = [];
     for (const r of robo) {
       if (r.canal !== 'whatsapp') continue;
       const dig = (r.contato || '').replace(/\D/g, '');
-      if (dig.length < 10 || tem.has(ultimos10(dig))) continue;
-      tem.add(ultimos10(dig));
+      if (dig.length < 10 || tem.has(chaveDoTelefone(dig))) continue;
+      tem.add(chaveDoTelefone(dig));
       extras.push({
         id: `${dig}@c.us`, nome: r.nome || `+${dig}`, grupo: false, telefone: dig, naoLidas: 0,
         quando: Math.floor((Date.parse(r.atualizado) || 0) / 1000),
@@ -278,7 +307,7 @@ export const ChatWhatsApp: React.FC<{ irConectar: () => void }> = ({ irConectar 
     }
   };
 
-  const paraORobo = (lista: MensagemWhats[]) => lista.filter(m => m.texto).slice(-30).map(m => ({ texto: m.texto, minha: m.minha, quando: m.quando, id: m.id }));
+  const paraORobo = (lista: Fala[]) => lista.filter(m => m.texto).slice(-30).map(m => ({ texto: m.texto, minha: m.minha, quando: m.quando, id: m.id }));
 
   // Todas as conversas têm o controle do robô: ligar/pausar funciona mesmo em quem o robô nunca atendeu
   const alternarRobo = async () => {
@@ -304,16 +333,24 @@ export const ChatWhatsApp: React.FC<{ irConectar: () => void }> = ({ irConectar 
       .then(() => carregarRobo()).catch(() => { avaliadas.current.delete(chave); });
   }, [aberto?.id, mensagens, carregarRobo]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const texto = aberto ? rascunhos[aberto.id] || '' : '';
+  const setTexto = (t: string) => { if (aberto) setRascunhos(r => ({ ...r, [aberto.id]: t })); };
+
+  /** A mensagem aparece na hora, com o relógio, e ganha o tique quando o WhatsApp confirma. Se falhar, fica marcada e o texto volta para o campo. */
   const enviar = async () => {
-    if (!aberto || !texto.trim()) return;
-    setEnviando(true);
+    const chat = aberto, corpo = texto.trim();
+    if (!chat || !corpo) return;
     setErro('');
-    const conv = conversaDoRobo(aberto);
+    const conv = conversaDoRobo(chat);
+    const p: Fala = { id: `p${Date.now()}`, texto: corpo, minha: true, quando: Math.floor(Date.now() / 1000), tipo: 'text', midia: false, status: 0,
+      iguaisAntes: iguais([...mensagens, ...(pendentes[chat.id] || [])], corpo) };
+    setRascunhos(r => ({ ...r, [chat.id]: '' }));
+    setPendentes(x => ({ ...x, [chat.id]: [...(x[chat.id] || []), p] }));
+    requestAnimationFrame(() => { const el = painel.current; if (el) el.scrollTop = el.scrollHeight; });
     try {
-      const m = await whats.enviar(aberto.id, texto.trim(), remoto, aberto.telefone);
+      const m = await whats.enviar(chat.id, corpo, remoto, chat.telefone);
       if (m === null) throw new Error('O Conector não respondeu. Veja se ele está aberto no computador.');
-      setTexto('');
-      setMensagens(prev => [...prev, m]);
+      void carregarMensagens(chat, limite);
       void carregarChats();
       // quem responde por conta própria assume: o robô para de falar por cima
       if (conv && conv.robo_ativo) {
@@ -322,16 +359,16 @@ export const ChatWhatsApp: React.FC<{ irConectar: () => void }> = ({ irConectar 
         void carregarRobo();
       }
     } catch (e: any) {
+      setPendentes(x => ({ ...x, [chat.id]: (x[chat.id] || []).filter(y => y.id !== p.id) }));
+      setRascunhos(r => ({ ...r, [chat.id]: r[chat.id] ? `${corpo}\n${r[chat.id]}` : corpo }));
       setErro(e?.message || 'Não foi possível enviar.');
-    } finally {
-      setEnviando(false);
     }
   };
 
   // ------------------------------------------------------------ sem conexão
   if (chats === null && offline && !robo.length) {
     return (
-      <div className="bg-white border border-slate-200 rounded-2xl p-10 shadow-sm text-center">
+      <div className="flex-1 overflow-y-auto p-6 md:p-10 text-center">
         <WhatsAppIcon className="w-12 h-12 text-emerald-500 mx-auto mb-3" />
         {estado?.fase === 'qr' && estado.qr ? (
           <>
@@ -397,16 +434,17 @@ export const ChatWhatsApp: React.FC<{ irConectar: () => void }> = ({ irConectar 
   if (chats === null && !robo.length) return <div className="text-slate-400 text-sm p-8 text-center">Carregando suas conversas…</div>;
 
   const conv = conversaDoRobo(aberto);
+  const falas: Fala[] = aberto ? [...mensagens, ...(pendentes[aberto.id] || [])] : [];
 
   const notaHistorico = fonte === 'historico';
 
   // ------------------------------------------------------------------ chat
   return (
     <div className={aberto
-      ? 'fixed inset-0 z-50 bg-white flex md:static md:z-auto md:h-[calc(100dvh-230px)] md:min-h-[460px] md:max-h-[920px] md:border md:border-slate-200 md:rounded-2xl md:shadow-sm md:overflow-hidden'
-      : 'h-[calc(100dvh-170px)] min-h-[460px] md:h-[calc(100dvh-230px)] md:max-h-[920px] bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden flex'}>
+      ? 'fixed inset-0 z-[60] bg-white flex md:static md:z-auto md:flex-1 md:min-h-0 md:overflow-hidden'
+      : 'flex-1 min-h-0 bg-white overflow-hidden flex'}>
       {/* lista */}
-      <div className={`w-full md:w-96 border-r border-slate-100 flex-col min-h-0 ${aberto ? 'hidden md:flex' : 'flex'}`}>
+      <div className={`w-full md:w-80 lg:w-96 shrink-0 border-r border-slate-200 flex-col min-h-0 ${aberto ? 'hidden md:flex' : 'flex'}`}>
         <div className="px-3 pt-3 pb-2 border-b border-slate-100 space-y-2.5">
           <div className="flex items-center gap-2">
             <div className="relative flex-1">
@@ -543,7 +581,11 @@ export const ChatWhatsApp: React.FC<{ irConectar: () => void }> = ({ irConectar 
               <div className="px-4 py-2.5 bg-amber-50 border-b border-amber-100 text-sm text-amber-800"><b>O robô parou:</b> {conv.motivo}</div>
             )}
 
-            <div ref={painel} data-painel="mensagens" className="flex-1 min-h-0 overflow-y-auto custom-scrollbar px-3 md:px-4 py-3 space-y-1.5 md:space-y-1 bg-[#f4f1ea]">
+            <div ref={painel} data-painel="mensagens" className="flex-1 min-h-0 overflow-y-auto custom-scrollbar px-3 md:px-4 py-3 space-y-1.5 bg-[#f4f1ea] [overflow-anchor:none]">
+              <div className="max-w-4xl mx-auto space-y-1.5">
+              {!falas.length && (
+                <p className="text-sm text-slate-500 text-center py-10">{lendo ? 'Carregando as mensagens…' : 'Nenhuma mensagem carregada desta conversa ainda. As novas aparecem aqui assim que chegarem.'}</p>
+              )}
               {mensagens.length >= limite && (
                 <div className="flex justify-center pb-2">
                   <button onClick={carregarMaisAntigas} disabled={carregandoMais}
@@ -552,8 +594,8 @@ export const ChatWhatsApp: React.FC<{ irConectar: () => void }> = ({ irConectar 
                   </button>
                 </div>
               )}
-              {mensagens.map((m, i) => {
-                const nova = i === 0 || dia(m.quando) !== dia(mensagens[i - 1].quando);
+              {falas.map((m, i) => {
+                const nova = i === 0 || dia(m.quando) !== dia(falas[i - 1].quando);
                 return (
                   <React.Fragment key={m.id || i}>
                     {nova && m.quando > 0 && (
@@ -562,30 +604,32 @@ export const ChatWhatsApp: React.FC<{ irConectar: () => void }> = ({ irConectar 
                       </div>
                     )}
                     <div className={`flex ${m.minha ? 'justify-end' : 'justify-start'}`}>
-                      <div className={`max-w-[85%] md:max-w-[78%] px-3.5 md:px-3 py-2 md:py-1.5 rounded-2xl md:rounded-xl text-base md:text-sm leading-snug text-slate-800 whitespace-pre-wrap break-words shadow-sm ${
+                      <div className={`max-w-[85%] md:max-w-[72%] min-w-0 px-3 py-2 rounded-xl text-base md:text-[15px] leading-snug text-slate-800 whitespace-pre-wrap [overflow-wrap:anywhere] shadow-sm ${
                         m.minha ? 'bg-[#d9fdd3] rounded-tr-sm' : 'bg-white rounded-tl-sm'} ${m.texto.startsWith('[') ? 'italic text-slate-500' : ''}`}>
+                        {m.autor === 'robo' && <span className="flex items-center gap-1 text-xs font-bold text-emerald-800 mb-0.5"><Bot className="w-3.5 h-3.5" /> Robô</span>}
                         {m.miniatura && <img src={m.miniatura} alt="" className="rounded-lg mb-1 max-h-60 max-w-full object-contain" />}
-                        {m.miniatura && m.texto.startsWith('[') ? '' : m.texto}
-                        <span className="float-right ml-3 mt-2 flex items-center gap-1 text-[11px] md:text-[10px] text-slate-400">
-                          {hora(m.quando)} {m.minha && <Tique status={m.status} />}
+                        {m.miniatura && m.texto.startsWith('[') ? '' : comLinks(m.texto, false)}
+                        {m.falhou && <span className="block text-xs mt-1 font-semibold text-red-700">Não enviada: {m.falhou}</span>}
+                        <span className="float-right ml-3 mt-2 flex items-center gap-1 text-[11px] text-slate-500">
+                          {hora(m.quando)} {m.minha && !m.falhou && <Tique status={m.status} />}
                         </span>
                       </div>
                     </div>
                   </React.Fragment>
                 );
               })}
+              </div>
             </div>
 
-            <div className="p-2.5 md:p-3 pb-[max(0.625rem,env(safe-area-inset-bottom))] border-t border-slate-100 bg-white shrink-0">
+            <div className="p-2 md:px-4 md:py-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:pb-3 border-t border-slate-200 bg-slate-100 shrink-0">
+              <div className="max-w-4xl mx-auto">
               {aviso && <p className="text-xs text-amber-700 mb-2">{aviso}</p>}
               {erro && <p className="text-xs text-red-600 mb-2">{erro}</p>}
-              <div className="flex gap-2">
-                <textarea value={texto} onChange={e => setTexto(e.target.value)} rows={1} aria-label="Mensagem"
-                  onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void enviar(); } }}
-                  placeholder="Digite uma mensagem"
-                  className="w-full px-4 py-3 md:py-2.5 bg-slate-50 border border-slate-200 rounded-2xl md:rounded-xl text-base md:text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500 focus:bg-white resize-none" />
-                <button onClick={enviar} disabled={enviando || !texto.trim()} title="Enviar"
-                  className="px-5 md:px-4 rounded-2xl md:rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-emerald-300 text-white"><Send className="w-5 h-5 md:w-4 md:h-4" /></button>
+              <div className="flex items-end gap-2">
+                <CampoDeResposta valor={texto} mudar={setTexto} enviar={enviar} dica="Digite uma mensagem" />
+                <button onClick={enviar} disabled={!texto.trim()} title="Enviar" aria-label="Enviar"
+                  className="w-12 h-12 shrink-0 rounded-full bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 disabled:bg-slate-300 text-white flex items-center justify-center"><Send className="w-5 h-5" /></button>
+              </div>
               </div>
             </div>
           </>

@@ -22,7 +22,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
-export const VERSAO = '3.0.11';
+export const VERSAO = '3.0.12';
 
 // O WhatsApp Web muda de tempos em tempos e a biblioteca quebra no envio com erros como
 // "Data passed to getter must include an id property (it's how we memoize) but got undefined".
@@ -266,9 +266,9 @@ export async function entregarMinha(ls, m, guarda, vistos, aviso = log, agora = 
 export async function entregarMensagem(ls, m, inicioS, vistos, aviso = log, aoResposta = null, { adiar = false } = {}) {
   if (vistos.has(String(m.id))) return false;
   const payload = paraLeadsage(m, inicioS);
+  if (!payload) return false;            // sem marcar como vista: a mesma mensagem pode voltar legível
   vistos.add(String(m.id));
   if (vistos.size > 1000) vistos.delete(vistos.values().next().value);
-  if (!payload) return false;
   const e = await ls.mensagem(adiar ? { ...payload, adiar: true } : payload);
   if (e.ok && e.dados && !adiar) {
     if (aoResposta) aoResposta(e.dados);
@@ -381,14 +381,22 @@ export function criarDigitando(sinalizar, { leituraMs = 1200, renovarMs = 8000, 
  * tempos em tempos), a lista de conversas e as mensagens saem daqui, em vez de a tela ficar
  * vazia. Só tem o que aconteceu depois que o Conector foi ligado.
  */
-export function criarHistorico(arquivo, { maxMensagens = 300, maxChats = 300, ler = null, gravar = null, esperaMs = 0 } = {}) {
+export function criarHistorico(arquivo, { maxMensagens = 300, maxGravadas = maxMensagens, maxChats = 300, ler = null, gravar = null, esperaMs = 0 } = {}) {
   let chats = {};
+  // o mesmo contato pode chegar com dois endereços (o telefone e o id interno @lid): o id interno aponta para a conversa do telefone.
+  // Sem isto a sua fala ficava numa conversa e a resposta do cliente em outra.
+  let apelidos = {};
+  const oficial = (id) => apelidos[id] || id;
   let pendente = null;
   let versao = 0;   // sobe a cada mudança: quem espelha a lista para o servidor só manda quando ela mudou
 
+  const paraGuardar = () => JSON.stringify({
+    chats: maxGravadas < maxMensagens ? Object.fromEntries(Object.entries(chats).map(([id, c]) => [id, { ...c, mensagens: c.mensagens.slice(-maxGravadas) }])) : chats,
+    apelidos,
+  });
   const gravarAgora = async () => {
     // `gravar`: guarda fora do disco (servidor sem arquivos); sem ele, o arquivo de sempre
-    try { if (gravar) await gravar(JSON.stringify({ chats })); else await writeFile(arquivo, JSON.stringify({ chats }), 'utf8'); } catch { /* disco cheio ou sem permissão: segue em memória */ }
+    try { if (gravar) await gravar(paraGuardar()); else await writeFile(arquivo, paraGuardar(), 'utf8'); } catch { /* disco cheio ou sem permissão: segue em memória */ }
   };
   const salvar = () => {
     if ((!arquivo && !gravar) || pendente) return;
@@ -406,12 +414,42 @@ export function criarHistorico(arquivo, { maxMensagens = 300, maxChats = 300, le
     },
     async carregar() {
       if (!arquivo && !ler) return;
-      try { chats = JSON.parse(ler ? await ler() : await readFile(arquivo, 'utf8')).chats || {}; } catch { chats = {}; }
+      try { const d = JSON.parse(ler ? await ler() : await readFile(arquivo, 'utf8')); chats = d.chats || {}; apelidos = d.apelidos || {}; } catch { chats = {}; apelidos = {}; }
+    },
+    oficial,
+    /** O id interno (@lid) que o WhatsApp usa para a conversa deste telefone; '' se não há. */
+    interno(chatId) { return Object.keys(apelidos).find((k) => apelidos[k] === chatId) || ''; },
+    /** Conversas com id interno que ainda não sabemos de qual telefone são. */
+    semTelefone() { return Object.keys(chats).filter((id) => id.endsWith('@lid')); },
+    /** `de` (id interno) e `para` (telefone) são a mesma pessoa: junta as duas conversas numa só, sem repetir falas. */
+    unir(de, para) {
+      if (!de || !para || de === para || apelidos[de] === para || (!chats[de] && !chats[para])) return false;
+      const a = chats[de];
+      apelidos[de] = para;
+      if (a) {
+        const b = chats[para] || (chats[para] = { id: para, nome: '', grupo: false, telefone: '', naoLidas: 0, quando: 0, ultima: null, mensagens: [] });
+        const vistas = new Set(b.mensagens.map((m) => m.id));
+        b.mensagens = [...b.mensagens, ...a.mensagens.filter((m) => !vistas.has(m.id))].sort((x, y) => x.quando - y.quando).slice(-maxMensagens);
+        b.telefone = b.telefone || (/^(\d{10,15})@c\.us$/.exec(para) || [])[1] || '';
+        const soNumero = (n, id) => !n || /^\d+$/.test(n) || n === id.split('@')[0];
+        if (soNumero(b.nome, para)) b.nome = soNumero(a.nome, de) ? b.telefone || para.split('@')[0] : a.nome;
+        b.quando = Math.max(a.quando || 0, b.quando || 0);
+        const u = b.mensagens[b.mensagens.length - 1];
+        if (u) b.ultima = { texto: u.texto, minha: u.minha };
+        b.naoLidas = (a.naoLidas || 0) + (b.naoLidas || 0);
+        delete chats[de];
+      }
+      // só guarda o que é de conversa que existe: o WhatsApp conhece milhares de contatos
+      const ks = Object.keys(apelidos);
+      if (ks.length > 2 * maxChats) for (const k of ks) if (!chats[apelidos[k]]) delete apelidos[k];
+      versao++; salvar();
+      return true;
     },
     /** Uma conversa que o WhatsApp avisou que existe (lista de conversas, contatos), mesmo sem nenhuma mensagem carregada:
      * ela aparece na lista com o nome e o horário; as mensagens entram quando chegam ou quando a conversa é aberta. */
     registrarChat({ chatId, nome, grupo, quando = 0, naoLidas = 0 }) {
       if (!chatId || chatId === 'status@broadcast' || String(chatId).endsWith('@newsletter') || String(chatId).endsWith('@broadcast')) return;
+      chatId = oficial(chatId);
       const c = chats[chatId] || (chats[chatId] = { id: chatId, nome: '', grupo: Boolean(grupo), telefone: '', naoLidas: 0, quando: 0, ultima: null, mensagens: [] });
       c.telefone = c.telefone || (/^(\d{10,15})@c\.us$/.exec(chatId) || [])[1] || '';
       if (nome) c.nome = nome;
@@ -423,6 +461,7 @@ export function criarHistorico(arquivo, { maxMensagens = 300, maxChats = 300, le
       versao++; salvar();
     },
     nomear(chatId, nome) {
+      chatId = oficial(chatId);
       const c = chats[chatId];
       if (!c || !nome) return;
       // não troca o nome que a própria conversa trouxe; só troca o número pelo nome da pessoa
@@ -430,6 +469,7 @@ export function criarHistorico(arquivo, { maxMensagens = 300, maxChats = 300, le
     },
     /** Troca o texto de uma mensagem já guardada (o áudio ganha a transcrição). */
     atualizarTexto(chatId, id, texto) {
+      chatId = oficial(chatId);
       const c = chats[chatId];
       const m = c?.mensagens.find((x) => x.id === id);
       if (!m || !texto) return false;
@@ -438,20 +478,31 @@ export function criarHistorico(arquivo, { maxMensagens = 300, maxChats = 300, le
       versao++; salvar();
       return true;
     },
+    /** Os tiques (entregue, lida). Não conta como mudança da lista: não gasta tráfego só por causa disso. */
+    atualizarStatus(chatId, id, status) {
+      const m = chats[oficial(chatId)]?.mensagens.find((x) => x.id === id);
+      if (!m || !m.minha || !(status > (m.status || 0))) return false;
+      m.status = status;
+      return true;
+    },
     versao() { return versao; },
     total() { return Object.keys(chats).length; },
     registrar({ chatId, nome, grupo, mensagem }) {
-      if (!chatId || !mensagem || !mensagem.id) return;
+      if (!chatId || !mensagem || !mensagem.id || !mensagem.texto) return;   // reação, aviso do sistema: não é uma fala
+      chatId = oficial(chatId);
       const c = chats[chatId] || (chats[chatId] = { id: chatId, nome: '', grupo: Boolean(grupo), telefone: '', naoLidas: 0, quando: 0, ultima: null, mensagens: [] });
-      if (c.mensagens.some((m) => m.id === mensagem.id)) return; // o WhatsApp avisa duas vezes
+      const repetida = c.mensagens.findIndex((m) => m.id === mensagem.id);
+      if (repetida >= 0 && !(c.mensagens[repetida].ilegivel && !mensagem.ilegivel)) return; // o WhatsApp avisa duas vezes
+      const chegouAgora = repetida < 0;
+      if (!chegouAgora) c.mensagens.splice(repetida, 1);   // tinha chegado sem dar para ler e o WhatsApp mandou de novo: vale a legível
       if (nome && !mensagem.minha) c.nome = nome;
       c.telefone = c.telefone || (/^(\d{10,15})@c\.us$/.exec(chatId) || [])[1] || '';
       c.nome = c.nome || c.telefone || chatId.split('@')[0];
       c.mensagens.push(mensagem);
       c.mensagens.sort((a, b) => a.quando - b.quando);
       if (c.mensagens.length > maxMensagens) c.mensagens.splice(0, c.mensagens.length - maxMensagens);
-      if (!mensagem.minha) c.naoLidas += 1;
       const u = c.mensagens[c.mensagens.length - 1];
+      if (!mensagem.minha && chegouAgora) c.naoLidas += 1;
       c.quando = u.quando;
       c.ultima = { texto: u.texto, minha: u.minha };
       versao++;
@@ -468,10 +519,11 @@ export function criarHistorico(arquivo, { maxMensagens = 300, maxChats = 300, le
         .map(({ mensagens, ...resumo }) => resumo);
     },
     mensagens(chatId, limite = 60) {
-      return (chats[chatId]?.mensagens || []).slice(-limite);
+      return (chats[oficial(chatId)]?.mensagens || []).slice(-limite);
     },
     lida(chatId) {
-      if (chats[chatId]) { chats[chatId].naoLidas = 0; versao++; salvar(); }
+      chatId = oficial(chatId);
+      if (chats[chatId]?.naoLidas) { chats[chatId].naoLidas = 0; versao++; salvar(); }
     },
   };
 }
@@ -537,7 +589,7 @@ export function resumoDoChat(chat) {
   const id = chat.id?._serialized || '';
   const grupo = Boolean(chat.isGroup) || id.endsWith('@g.us');
   const ultima = chat.lastMessage || null;
-  const telefone = id.endsWith('@c.us') ? String(chat.id.user || '').replace(/\D/g, '') : (ehLid(id) ? telefoneDoTitulo(chat.name) : '');
+  const telefone = id.endsWith('@c.us') ? String(chat.id.user || '').replace(/\D/g, '') : (ehLid(id) ? (/^\d{10,15}$/.test(chat.telefone || '') ? chat.telefone : telefoneDoTitulo(chat.name)) : '');
   return {
     id,
     nome: chat.name || telefone || id.split('@')[0],
@@ -832,6 +884,11 @@ async function iniciarWhatsApp({ aoQr, aoPronto, aoCair, aoReceber, aoMinha = ()
             .filter((c) => c && c.id && !/status@broadcast|@newsletter|@broadcast$/.test(String(c.id._serialized)))
             .sort((a, b) => (b.t || 0) - (a.t || 0))
             .slice(0, max);
+          // contato que o WhatsApp trata por id interno (@lid): o telefone de verdade fica na tabela de contatos
+          const fone = (c) => {
+            if (c.id.server !== 'lid') return '';
+            try { return String(window.require('WAWebApiContact').getPhoneNumber(c.id)?.user || ''); } catch (_) { return ''; }
+          };
           return lista.map((c) => {
             const ms = c.msgs && c.msgs.getModelsArray ? c.msgs.getModelsArray() : [];
             let u = null;
@@ -839,6 +896,7 @@ async function iniciarWhatsApp({ aoQr, aoPronto, aoCair, aoReceber, aoMinha = ()
             return {
               id: { _serialized: String(c.id._serialized), user: String(c.id.user || '') },
               name: String(c.formattedTitle || c.name || ''),
+              telefone: fone(c),
               isGroup: c.id.server === 'g.us',
               unreadCount: c.unreadCount || 0,
               timestamp: c.t || (u && u.t) || 0,
